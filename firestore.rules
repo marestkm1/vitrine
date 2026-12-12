@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in ['kogui.yves@gmail.com'];
+    }
+    function publicColl(c) {
+      return c in ['config', 'products', 'categories', 'banners', 'reviews', 'coupons', 'images'];
+    }
+    // Catalogue et contenus publics : lecture par tous, écriture par le propriétaire
+    match /{coll}/{id} {
+      allow read: if publicColl(coll);
+      allow write: if publicColl(coll) && isOwner();
+    }
+    // Commandes : un client peut en créer une, seul le propriétaire les lit et les modifie
+    match /orders/{id} {
+      allow create: if isOwner() || (request.resource.data.status == 'new' && request.resource.data.stockApplied == false);
+      allow read, update, delete: if isOwner();
+    }
+    // Suivi : lisible par qui a le lien, créé à la commande, mis à jour par le propriétaire
+    match /track/{id} {
+      allow get: if true;
+      allow list: if isOwner();
+      allow create: if isOwner() || request.resource.data.status == 'new';
+      allow update, delete: if isOwner();
+    }
+    // Fiches clients : propriétaire uniquement
+    match /customers/{id} {
+      allow read, write: if isOwner();
+    }
+  }
+}
