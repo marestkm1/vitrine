@@ -25,11 +25,16 @@ const ASSETS={upload:async blob=>{const u=await new Promise((r,j)=>{const f=new 
 if(u.length>900000)throw{code:'too_large',message:'Image trop lourde'};const ref=FS.collection('images').doc();await ref.set({data:u,createdAt:Date.now()}).catch(mapErr);imgCache.set(ref.id,Promise.resolve(u));return{id:'fs:'+ref.id,url:u,sizeBytes:blob.size,contentType:blob.type}}};
 const DL={save:async({filename,data})=>{const b=new Blob([data],{type:/\.csv$/.test(filename)?'text/csv;charset=utf-8':'text/html;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}};
 const PROV=()=>new firebase.auth.GoogleAuthProvider();
+const LINK_KEY='vt-link-email';
+const finishLink=async email=>{await AUTH.signInWithEmailLink(email,location.href);try{localStorage.removeItem(LINK_KEY)}catch(_){}
+history.replaceState(null,'',location.pathname+'#admin');location.reload()};
 window.__host={email:()=>AUTH.currentUser?.email||'',
-signIn:async()=>{try{return await AUTH.signInWithPopup(PROV())}catch(err){const c=err&&err.code||'';
-if(/popup-blocked|operation-not-supported|web-storage-unsupported|internal-error/.test(c)){sessionStorage.setItem('vt-after-login','admin');return AUTH.signInWithRedirect(PROV())}throw err}},
+signIn:()=>AUTH.signInWithPopup(PROV()),
+sendLink:async email=>{await AUTH.sendSignInLinkToEmail(email,{url:location.origin+location.pathname+'#connexion',handleCodeInApp:true});try{localStorage.setItem(LINK_KEY,email)}catch(_){}},
+needLinkEmail:false,finishLink,
 signOut:()=>AUTH.signOut()};
-AUTH.getRedirectResult().then(r=>{if(r&&r.user&&sessionStorage.getItem('vt-after-login')){sessionStorage.removeItem('vt-after-login');location.hash='admin';location.reload()}}).catch(()=>{});
+if(AUTH.isSignInWithEmailLink(location.href)){let em='';try{em=localStorage.getItem(LINK_KEY)||''}catch(_){}
+if(em)finishLink(em).catch(e=>{console.warn(e);window.__host.linkError=e.code||String(e)});else window.__host.needLinkEmail=true}
 window.claude={use:async name=>{await authP;
 if(name==='db')return DB;
 if(name==='user')return{canEdit:async()=>isOwner(),can:async()=>isOwner(),isOwner:async()=>isOwner(),id:async()=>AUTH.currentUser?.uid||null};
