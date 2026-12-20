@@ -497,3 +497,46 @@ body{background:#e9eef4}
 img.logo{display:block;object-fit:contain;background:#fff;padding:2px;border-radius:6px;box-sizing:border-box}
 .side img.logo{width:38px;height:38px}
 .loglogo{display:block;width:230px;max-width:80%;height:auto;margin:0 auto 14px}
+.ic-grid{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1'/%3E%3C/svg%3E")}
+.ic-list{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 6h13M8 12h13M8 18h13'/%3E%3Cpath d='M3.5 6h.01M3.5 12h.01M3.5 18h.01'/%3E%3C/svg%3E")}
+.ic-info{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v5M12 8h.01'/%3E%3C/svg%3E")}
+
+/* ---- Classes en dossiers ---- */
+.clsinfo{display:flex;gap:10px;align-items:flex-start;background:#eef5fc;border:1px solid #d3e3f3;border-radius:6px;padding:10px 12px;margin:0 0 14px;color:#1d4f7c}
+.clsinfo i{margin-top:2px;flex:none}
+.clsinfo b{display:block;font-size:14px}
+.clsinfo small{display:block;color:#5c7a96;font-size:12.5px;margin-top:2px}
+.clsniv{margin:0 0 18px}
+.clsniv h4{font-size:13px;text-transform:uppercase;letter-spacing:.4px;color:#1d4f7c;margin:0 0 8px;padding-bottom:5px;border-bottom:1px solid #d6e1ec;display:flex;align-items:baseline;gap:8px}
+.clsniv h4 small{font-size:11.5px;color:var(--m);text-transform:none;letter-spacing:0;font-weight:400}
+.clsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px}
+.dossier{background:#fff;border:1px solid #dbe4ee;border-radius:8px;padding:14px 8px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;font:inherit;color:inherit;transition:border-color .15s,box-shadow .15s,transform .15s}
+.dossier:hover{border-color:#8fb3d6;box-shadow:0 3px 10px rgba(29,79,124,.12);transform:translateY(-1px)}
+.dossier:active{transform:none}
+.dossier .nm{font-weight:700;color:#173f63;font-size:15px}
+.dossier small{color:var(--m);font-size:11.5px;text-align:center;line-height:1.3}
+.fdr{position:relative;display:inline-block;width:92px;height:66px}
+.fdr svg{width:100%;height:100%;display:block}
+.fdr .fb{fill:#1a4a76}.fdr .ff{fill:#2a6aa6}
+.dossier:hover .fdr .ff{fill:#2f78bb}
+.fdr b{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);min-width:34px;height:34px;padding:0 4px;box-sizing:border-box;border:1.5px solid rgba(255,255,255,.85);border-radius:50%;color:#fff;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.clsbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid #dbe4ee;border-radius:6px;padding:8px 10px;margin:0 0 12px}
+.clsbar .cur{display:flex;align-items:center;gap:8px}
+.clsbar .cur .fdr{width:46px;height:33px}
+.clsbar .cur .fdr b{min-width:21px;height:21px;font-size:10.5px;border-width:1px}
+.clsbar .cur b{color:#173f63;font-size:15px}
+.clsbar .cur small{display:block;color:var(--m);font-size:12px}
+.clsbar select{width:auto;min-width:150px;margin:0}
+.seg.sm{margin:0;display:inline-flex}
+.seg.sm button{padding:5px 10px;flex:none;font-size:12.5px;display:inline-flex;align-items:center;gap:5px}
+@media (max-width:700px){
+ .clsgrid{grid-template-columns:repeat(2,1fr);gap:10px}
+ .fdr{width:100px;height:72px}
+ .dossier{padding:16px 6px 12px}
+ .clsbar .sp,.clsbar label{display:none}
+ .clsbar select{flex:1}
+}
+.clstot{font-size:12.5px;color:var(--m);margin:0 0 8px}
+.clsgrid{margin-bottom:14px}
+.clsbar .cur .fdr{width:54px;height:39px}
+.clsbar .cur .fdr b{min-width:24px;height:24px;font-size:11.5px}

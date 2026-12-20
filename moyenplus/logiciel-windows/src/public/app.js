@@ -92,7 +92,8 @@ const matiere = id => get('matieres', id) || {};
 const user = id => get('users', id) || {};
 const nomU = u => u && u.nom ? ((u.civ ? u.civ + ' ' : '') + u.nom + ' ' + (u.prenoms || '')).trim() : '–';
 const nomE = e => e ? (e.nom + ' ' + (e.prenoms || '')).trim() : '';
-const sortCl = (a, b) => (NIVEAUX.indexOf(a.niveau) - NIVEAUX.indexOf(b.niveau)) || String(a.nom).localeCompare(b.nom, 'fr');
+const nivIdx = c => { const i = NIVEAUX.indexOf(c.niveau); if (i >= 0) return i; const n = String(c.nom || '').toLowerCase(); const j = NIVEAUX.findIndex(v => n.startsWith(v.toLowerCase().slice(0, 2))); return j >= 0 ? j : 99; };
+const sortCl = (a, b) => (nivIdx(a) - nivIdx(b)) || String(a.nom).localeCompare(b.nom, 'fr', { numeric: true, sensitivity: 'base' });
 const classesE = () => E('classes').sort(sortCl);
 const elevesDe = cid => all('eleves').filter(e => e.classeId === cid).sort((a, b) => nomE(a).localeCompare(nomE(b), 'fr'));
 const affLabel = a => (classe(a.classeId).nom || '?') + ' · ' + (matiere(a.matiereId).nom || '?');
@@ -214,6 +215,22 @@ const selOpts = (arr, v) => arr.map(o => `<option value="${esc(o[0])}"${String(o
 const barH = v => `<div class="bar"><i style="width:${v || 0}%"></i></div>`;
 const moyPill = m => m == null ? '<span class="pill">–</span>' : `<span class="pill ${m >= 10 ? 'gr' : m >= 8 ? 'or' : 'rd'}">${fmtN(m)}</span>`;
 function setS(k, v) { ST[k] = v; render(); }
+/* Choix d'une classe : grille de dossiers (effectif dans le rond), puis barre compacte une fois la classe ouverte */
+const DOSSIER = n => `<span class="fdr"><svg viewBox="0 0 120 86" aria-hidden="true"><path class="fb" d="M8 4h34l10 10h60a6 6 0 0 1 6 6v58a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V10a6 6 0 0 1 6-6z"/><path class="ff" d="M2 24a6 6 0 0 1 6-6h104a6 6 0 0 1 6 6v54a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6z"/></svg><b>${n}</b></span>`;
+function grilleClasses(cls, act, opt = {}) {
+  if (!cls.length) return empty('Aucune classe.', '<i class=ic-school></i> ');
+  const groupes = [];
+  cls.forEach(c => { const g = c.niveau || '—'; let x = groupes.find(y => y.g === g); if (!x) groupes.push(x = { g, l: [] }); x.l.push(c); });
+  const eff = c => opt.eff ? opt.eff(c) : elevesDe(c.id).length;
+  return `${opt.titre === false ? '' : `<div class="clsinfo"><i class=ic-info></i><div><b>${esc(opt.titre || 'Choisissez une classe')}</b><small>${esc(opt.aide || 'Le chiffre dans le dossier indique l’effectif de la classe.')}</small></div></div>`}
+   <div class="clstot">${cls.length} classe${cls.length > 1 ? 's' : ''} · ${cls.reduce((n, c) => n + eff(c), 0)} élèves</div><div class="clsgrid">${cls.map(c => `<button class="dossier" onclick="${act(c)}" title="${esc(c.nom)} — ${eff(c)} élève(s)">${DOSSIER(eff(c))}<span class="nm">${esc(c.nom)}</span>${opt.sous ? `<small>${opt.sous(c)}</small>` : ''}</button>`).join('')}</div>`;
+}
+function pickCls(cls, key, opt = {}) {
+  const c = cls.find(x => x.id === ST[key]);
+  if (!c) return { c: null, html: grilleClasses(cls, x => `setS('${key}','${x.id}')`, opt) };
+  const n = elevesDe(c.id).length; const pp = c.ppId ? nomU(user(c.ppId)) : '';
+  return { c, html: `<div class="clsbar"><button class="btn ghost sm" onclick="setS('${key}','')" title="Revenir à la liste des classes"><i class=ic-grid></i> Toutes les classes</button><span class="cur">${DOSSIER(n)}<span><b>${esc(c.nom)}</b><small>${n} élève${n > 1 ? 's' : ''}${pp ? ' · PP : ' + esc(pp) : ''}</small></span></span><span class="sp"></span><label class="small muted" style="margin:0">Changer :</label><select onchange="setS('${key}',this.value)">${selOpts(cls.map(x => [x.id, x.nom + ' (' + elevesDe(x.id).length + ')']), c.id)}</select></div>` };
+}
 
 /* ---------- Exports ---------- */
 function loadXLSX() {
@@ -848,9 +865,9 @@ P.edt = () => { const ids = new Set(myAffs().map(a => a.id)); return edtView(all
 P.eleves = () => {
   const affs = myAffs(); const cls = [...new Set(affs.map(a => a.classeId))].map(classe).sort(sortCl);
   if (!cls.length) return empty('Aucune classe affectée.', '<i class=ic-school></i> ');
-  const c = cls.find(x => x.id === ST.ecl) || cls[0]; const els = elevesDe(c.id); const q = (ST.eq || '').toLowerCase();
+  const pk = pickCls(cls, 'ecl', { titre: 'Mes classes', aide: 'Touchez une classe pour voir ses élèves.' }); if (!pk.c) return pk.html; const c = pk.c; const els = elevesDe(c.id); const q = (ST.eq || '').toLowerCase();
   const f = els.filter(e => !q || (nomE(e) + ' ' + (e.matricule || '')).toLowerCase().includes(q));
-  return `<div class="chips">${cls.map(x => `<button class="chip ${x.id === c.id ? 'on' : ''}" onclick="setS('ecl','${x.id}')">${esc(x.nom)} (${elevesDe(x.id).length})</button>`).join('')}</div>
+  return `${pk.html}
    <div class="bar-tools"><input placeholder="Rechercher un élève" value="${esc(ST.eq || '')}" oninput="ST.eq=this.value;clearTimeout(window._eqT);window._eqT=setTimeout(()=>{render();const i=document.querySelector('.bar-tools input');i.focus();i.setSelectionRange(99,99)},300)" style="flex:1"></div>
    <div class="card"><div class="list">${f.map((e, i) => `<div class="li click" onclick="ficheEleve('${e.id}')"><span class="av" style="width:34px;height:34px;font-size:12px;background:${e.sexe === 'F' ? '#D9577A' : 'var(--p2)'}">${esc((e.nom || '?')[0] + (e.prenoms || ' ')[0])}</span><div class="tx"><b>${esc(nomE(e))}</b><small>${esc(e.matricule || 'Sans matricule')} · ${e.sexe === 'F' ? 'Fille' : 'Garçon'}</small></div><span>›</span></div>`).join('') || '<p class="muted">Aucun élève.</p>'}</div></div>`;
 };
@@ -957,7 +974,10 @@ function editUser(id, roleU, etabForce) {
 /* classes */
 P.classes = () => {
   const cls = classesE();
-  return `<div class="bar-tools">${qBox('Rechercher une classe')}<span class="muted small">${cls.length} classe(s)</span><span class="sp"></span><button class="btn ghost" onclick="creerClasses()"><i class=ic-plus></i> Créer plusieurs classes</button><button class="btn or" onclick="editClasse()"><i class=ic-plus></i> Ajouter une classe</button></div>` +
+  const vue = ST.clsv || 'dossiers'; const tot = cls.reduce((n, c) => n + elevesDe(c.id).length, 0);
+  const barre = `<div class="bar-tools">${qBox('Rechercher une classe')}<span class="muted small">${cls.length} classe(s) · ${tot} élèves</span><span class="seg sm"><button class="${vue === 'dossiers' ? 'on' : ''}" onclick="setS('clsv','dossiers')"><i class=ic-grid></i> Dossiers</button><button class="${vue === 'liste' ? 'on' : ''}" onclick="setS('clsv','liste')"><i class=ic-list></i> Liste</button></span><span class="sp"></span><button class="btn ghost" onclick="creerClasses()"><i class=ic-plus></i> Créer plusieurs classes</button><button class="btn or" onclick="editClasse()"><i class=ic-plus></i> Ajouter une classe</button></div>`;
+  if (vue === 'dossiers') return barre + (cls.length ? grilleClasses(cls.filter(c => okQ(c.nom, c.niveau, c.ppId ? nomU(user(c.ppId)) : '')), x => `ST.ecl='${x.id}';go('aeleves')`, { titre: 'Classes de l’établissement', aide: 'Touchez une classe pour ouvrir la liste de ses élèves. Passez en vue « Liste » pour modifier une classe.', sous: x => x.ppId ? 'PP : ' + esc(nomU(user(x.ppId))) : (x.salle ? 'Salle ' + esc(x.salle) : '') }) : empty('Aucune classe. Créez vos classes en un clic.', '<i class=ic-school></i> ', `<button class="btn or" onclick="creerClasses()">Créer plusieurs classes</button>`));
+  return barre +
     tbl(['Classe', 'Niveau', 'Effectif', 'Professeur principal', 'Salle', 'Matières', ''], cls.filter(c => okQ(c.nom, c.niveau, c.ppId ? nomU(user(c.ppId)) : '')).map(c => `<tr><td><b>${esc(c.nom)}</b></td><td>${esc(c.niveau)}</td><td>${elevesDe(c.id).length}</td><td>${esc(c.ppId ? nomU(user(c.ppId)) : '–')}</td><td>${esc(c.salle || '')}</td><td>${affsClasse(c.id).length}</td><td><button class="btn ghost sm" onclick="editClasse('${c.id}')"><i class=ic-edit></i> </button></td></tr>`));
 };
 const LYCEE = ['2nde', '1ère', 'Tle'];
@@ -1039,11 +1059,11 @@ function editMat(id) {
 P.affs = () => {
   assurerConduite(); assurerFrancais();
   const cls = classesE(); if (!cls.length) return empty('Créez d’abord vos classes.', '<i class=ic-school></i> ', `<button class="btn" onclick="go('classes')">Classes</button>`);
-  const c = cls.find(x => x.id === ST.acl) || cls[0]; ST.acl = c.id;
+  const pk = pickCls(cls, 'acl', { titre: 'Affectations par classe', aide: 'Choisissez une classe pour attribuer les matières aux enseignants et régler les coefficients.', sous: x => affsClasse(x.id).length + ' matière(s)' }); if (!pk.c) return pk.html; const c = pk.c;
   const affs = affsClasse(c.id); const used = new Set(affs.map(a => a.matiereId));
   const libres = E('matieres').filter(m => !used.has(m.id)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   const profs = profsE(); const tc = affs.reduce((n, a) => n + (+a.coef || 0), 0);
-  return `<div class="chips">${cls.map(x => `<button class="chip ${x.id === c.id ? 'on' : ''}" onclick="setS('acl','${x.id}')">${esc(x.nom)}</button>`).join('')}</div>
+  return `${pk.html}
    <div class="bar-tools"><select id="addm">${libres.length ? selOpts(libres.map(m => [m.id, m.nom])) : '<option value="">Toutes les matières sont ajoutées</option>'}</select><button class="btn or sm" onclick="addAff()" ${libres.length ? '' : 'disabled'}><i class=ic-plus></i> Ajouter à ${esc(c.nom)}</button>${libres.length ? `<button class="btn ghost sm" onclick="addAllAff()">Tout ajouter</button>` : ''}<span class="sp"></span><span class="small muted">Total des coefficients : <b>${tc}</b></span></div>` +
     tbl(['Matière', ['Coefficient', 'c'], 'Enseignant', ''], affs.map(a => `<tr><td><b>${esc(matiere(a.matiereId).nom)}</b></td><td class="c"><input type="number" min="0" step="0.5" value="${a.coef ?? 1}" onchange="updAff('${a.id}','coef',+this.value)"></td><td><select onchange="updAff('${a.id}','profId',this.value)"><option value="">— Non affecté —</option>${selOpts(profs.map(p => [p.id, nomU(p)]), a.profId)}</select></td><td><button class="btn ghost sm" onclick="delAff('${a.id}')">✕</button></td></tr>`)) +
     `<p class="small muted">Chaque modification est enregistrée immédiatement. L’enseignant reçoit une notification lors d’une nouvelle affectation.</p>`;
@@ -1060,9 +1080,9 @@ function notify(to, titre, msg, kind) { put('notifs', { etabId: etabId(), to, ti
 /* élèves */
 P.aeleves = () => {
   const cls = classesE(); if (!cls.length) return empty('Créez d’abord vos classes.', '<i class=ic-school></i> ', `<button class="btn" onclick="go('classes')">Classes</button>`);
-  const c = cls.find(x => x.id === ST.ecl) || cls[0]; ST.ecl = c.id; const els = elevesDe(c.id);
+  const pk = pickCls(cls, 'ecl', { titre: 'Élèves par classe', aide: 'Choisissez une classe pour gérer ses élèves (ajout, import Excel, photos).' }); if (!pk.c) return pk.html; const c = pk.c; const els = elevesDe(c.id);
   const q = (ST.eq2 || '').toLowerCase(); const f = els.filter(e => !q || (nomE(e) + ' ' + (e.matricule || '')).toLowerCase().includes(q));
-  return `<div class="chips">${cls.map(x => `<button class="chip ${x.id === c.id ? 'on' : ''}" onclick="setS('ecl','${x.id}')">${esc(x.nom)} (${elevesDe(x.id).length})</button>`).join('')}</div>
+  return `${pk.html}
    <div class="bar-tools"><input placeholder="Rechercher" value="${esc(ST.eq2 || '')}" onchange="setS('eq2',this.value)"><span class="sp"></span><button class="btn ghost sm" onclick="importEleves()"><i class=ic-download></i> Importer (Excel/CSV)</button><button class="btn ghost sm" onclick="document.getElementById('phlot').click()">Importer des photos</button><input type="file" id="phlot" accept="image/*" multiple style="display:none" onchange="photosLot(this)"><button class="btn ghost sm" onclick="xlsEleves('${c.id}')"><i class=ic-xls></i> Exporter</button><button class="btn or" onclick="editEleve()"><i class=ic-plus></i> Élève</button></div>
    <div class="small muted" style="margin-bottom:8px">${els.length} élève(s) · ${els.filter(e => e.sexe === 'F').length} fille(s), ${els.filter(e => e.sexe !== 'F').length} garçon(s)</div>` +
     tbl(['N°', '', 'Matricule', 'Nom et prénoms', 'Sexe', 'Né(e) le', 'Contact parent', ''], f.map((e, i) => `<tr class="click" onclick="ficheEleve('${e.id}')"><td class="muted">${i + 1}</td><td>${e.photo ? `<img class="mini-ph" src="${e.photo}">` : '<span class="mini-ph"></span>'}</td><td>${esc(e.matricule || '')}</td><td><b>${esc(nomE(e))}</b></td><td>${e.sexe === 'F' ? 'F' : 'M'}</td><td>${e.naissance ? fmtDs(e.naissance) : ''}</td><td>${esc(e.contact || '')}</td><td><button class="btn ghost sm" onclick="event.stopPropagation();editEleve('${e.id}')"><i class=ic-edit></i> </button></td></tr>`));
@@ -1136,9 +1156,9 @@ P.aedt = () => {
   const vue = ST.edtv || 'classe';
   let html = `<div class="tabs"><a class="${vue === 'classe' ? 'on' : ''}" onclick="setS('edtv','classe')">Par classe</a><a class="${vue === 'prof' ? 'on' : ''}" onclick="setS('edtv','prof')">Par enseignant</a></div>`;
   if (vue === 'classe') {
-    const c = cls.find(x => x.id === ST.acl) || cls[0]; ST.acl = c.id; const affIds = new Set(affsClasse(c.id).map(a => a.id));
+    const pk = pickCls(cls, 'acl', { titre: 'Emploi du temps par classe' }); if (!pk.c) return html + pk.html; const c = pk.c; const affIds = new Set(affsClasse(c.id).map(a => a.id));
     const slots = all('edt').filter(s => affIds.has(s.affId));
-    html += `<div class="chips">${cls.map(x => `<button class="chip ${x.id === c.id ? 'on' : ''}" onclick="setS('acl','${x.id}')">${esc(x.nom)}</button>`).join('')}</div><div class="bar-tools"><span class="small muted">${slots.length} créneau(x) · ${fmtH(slots.reduce((n, s) => n + dureeH(s.hd, s.hf), 0))} par semaine</span><span class="sp"></span><button class="btn ghost sm" onclick="printEdt('${c.id}')"><i class=ic-print></i> PDF</button><button class="btn or" onclick="editSlot()"><i class=ic-plus></i> Créneau</button></div>` +
+    html += `${pk.html}<div class="bar-tools"><span class="small muted">${slots.length} créneau(x) · ${fmtH(slots.reduce((n, s) => n + dureeH(s.hd, s.hf), 0))} par semaine</span><span class="sp"></span><button class="btn ghost sm" onclick="printEdt('${c.id}')"><i class=ic-print></i> PDF</button><button class="btn or" onclick="editSlot()"><i class=ic-plus></i> Créneau</button></div>` +
       JOURS.map((d, i) => { const s = slots.filter(x => +x.jour === i).sort((a, b) => a.hd.localeCompare(b.hd)); return `<div class="day"><h4>${d}</h4>${s.map(x => { const a = get('affs', x.affId); return `<div class="slot" style="cursor:pointer" onclick="editSlot('${x.id}')"><span class="h">${x.hd} – ${x.hf}</span><div style="flex:1"><b>${esc(matiere(a.matiereId).nom)}</b><br><small class="muted">${esc(a.profId ? nomU(user(a.profId)) : 'Sans enseignant')}${x.salle ? ' · Salle ' + esc(x.salle) : ''}</small></div><span><i class=ic-edit></i> </span></div>`; }).join('') || '<p class="small muted" style="margin:0 0 6px">—</p>'}</div>`; }).join('');
   } else {
     const ps = profsE(); if (!ps.length) return html + empty('Aucun enseignant.');
@@ -1185,8 +1205,8 @@ P.anotes = () => {
   else if (tab === 'histo') html += tbl(head, env.filter(vis).map(row));
   else {
     const cls = classesE(); if (!cls.length) return html + empty('Aucune classe.');
-    const c = cls.find(x => x.id === ST.acl) || cls[0]; ST.acl = c.id; const affs = affsClasse(c.id);
-    html += `<div class="chips">${cls.map(x => `<button class="chip ${x.id === c.id ? 'on' : ''}" onclick="setS('acl','${x.id}')">${esc(x.nom)}</button>`).join('')}</div>` +
+    const pk = pickCls(cls, 'acl', { titre: 'Moyennes récupérées par classe' }); if (!pk.c) return html + pk.html; const c = pk.c; const affs = affsClasse(c.id);
+    html += `${pk.html}` +
       `<div class="bar-tools">${triSel()}<span class="small muted">« Saisir » : matières sans enseignant (Conduite, Bonus…). « Corriger » ou clic sur une case : correction exceptionnelle, avec motif.</span></div>` + tbl(['N°', 'Élève', ...affs.map(a => [`${esc(matiere(a.matiereId).nom)}<br><small>coef. ${a.coef || 1}${officielDe(a.id, per) ? '' : ' · non reçue'}</small>${!a.profId ? `<br><button class="btn ghost sm" onclick="saisieAdmin('${a.id}',${per})">Saisir</button>` : officielDe(a.id, per) ? `<br><button class="btn ghost sm" onclick="saisieAdmin('${a.id}',${per})">Corriger</button>` : ''}`, 'c']), ['Moy. gén.', 'c']], trier(elevesDe(c.id).filter(qEl), e => e, e => moyGen(c.id, e.id, per)).map((e, k) => `<tr><td class="muted">${k + 1}</td><td><b>${esc(nomE(e))}</b></td>${affs.map(a => { const o = officielDe(a.id, per); const cr = o && corrigesDe(o).has(e.id); return `<td class="c${o || !a.profId ? ' editable' : ''}${cr ? ' corr' : ''}"${o || !a.profId ? ` onclick="saisieAdmin('${a.id}',${per},'${e.id}')" title="${cr ? 'Corrigée par l’administration — ' : ''}Cliquer pour modifier"` : ''}>${fmtN(moyMat(a.id, e.id, per))}</td>`; }).join('')}<td class="c">${moyPill(moyGen(c.id, e.id, per))}</td></tr>`));
   }
   return html;
@@ -1311,9 +1331,10 @@ const DOCS = [['verif', 'Fiche de vérification des moyennes (par classe)'], ['t
 P.docs = () => {
   const cls = classesE(); if (!cls.length) return empty('Aucune classe.');
   const type = ST.dtype || 'verif'; const per = curPer();
-  const c = cls.find(x => x.id === ST.acl) || cls[0]; ST.acl = c.id;
-  let html = `<div class="card" style="margin-bottom:12px"><div class="bar-tools" style="margin:0"><select onchange="setS('dtype',this.value)">${selOpts(DOCS, type)}</select>${perSel(per)}${type !== 'top' ? `<select onchange="setS('acl',this.value)">${selOpts(cls.map(x => [x.id, x.nom]), c.id)}</select>` : `<select onchange="setS('dnb',+this.value)">${selOpts([[3, '3 premiers'], [5, '5 premiers'], [10, '10 premiers']], ST.dnb || 3)}</select><select onchange="setS('dniv',this.value)"><option value="">Tous les niveaux</option>${selOpts([...new Set(cls.map(x => x.niveau))].map(n => [n, n]), ST.dniv || '')}</select>`}${type !== 'top' ? triSel() : ''}
+  const choisie = cls.find(x => x.id === ST.acl); const c = choisie || cls[0];
+  let html = `<div class="card" style="margin-bottom:12px"><div class="bar-tools" style="margin:0"><select onchange="setS('dtype',this.value)">${selOpts(DOCS, type)}</select>${perSel(per)}${type !== 'top' ? `<select onchange="setS('acl',this.value)">${choisie ? '' : '<option value="">— Choisir une classe —</option>'}${selOpts(cls.map(x => [x.id, x.nom + ' (' + elevesDe(x.id).length + ')']), choisie ? c.id : '')}</select>` : `<select onchange="setS('dnb',+this.value)">${selOpts([[3, '3 premiers'], [5, '5 premiers'], [10, '10 premiers']], ST.dnb || 3)}</select><select onchange="setS('dniv',this.value)"><option value="">Tous les niveaux</option>${selOpts([...new Set(cls.map(x => x.niveau))].map(n => [n, n]), ST.dniv || '')}</select>`}${type !== 'top' ? triSel() : ''}
    <span class="sp"></span><button class="btn" onclick="docGo('print')"><i class=ic-print></i> Imprimer</button><button class="btn ghost" onclick="docGo('pdf')"><i class=ic-download></i> PDF</button><button class="btn ghost" onclick="docGo('xls')"><i class=ic-xls></i> Excel</button></div></div>`;
+  if (type !== 'top' && !choisie) return html + grilleClasses(cls, x => `setS('acl','${x.id}')`, { titre: 'Choisissez la classe', aide: 'Le document sera préparé pour la classe choisie.' });
   if (type === 'feuille') {
     const affs = affsClasse(c.id); if (!affs.length) return html + empty('Aucune matière dans cette classe.');
     const a = affs.find(x => x.id === ST.daff) || affs[0]; ST.daff = a.id;
@@ -1550,12 +1571,12 @@ async function genererSig(niv, per) {
 /* absences (admin) */
 P.aabs = () => {
   const cls = classesE(); if (!cls.length) return empty('Aucune classe.');
-  const c = cls.find(x => x.id === ST.acl) || cls[0]; ST.acl = c.id; const per = curPer();
+  const pk = pickCls(cls, 'acl', { titre: 'Absences par classe' }); if (!pk.c) return pk.html; const c = pk.c; const per = curPer();
   const aps = all('appels').filter(p => p.classeId === c.id && +p.periode === +per);
   const rows = elevesDe(c.id).filter(qEl).map(e => ({ e, s: absStats(e.id, aps) })).sort((x, y) => y.s.T - x.s.T);
   const tot = rows.reduce((n, r) => n + r.s.T, 0);
   const recent = aps.sort((x, y) => (y.date + y.hd).localeCompare(x.date + x.hd)).slice(0, 12);
-  return `<div class="chips">${cls.map(x => `<button class="chip ${x.id === c.id ? 'on' : ''}" onclick="setS('acl','${x.id}')">${esc(x.nom)}</button>`).join('')}</div>
+  return `${pk.html}
    <div class="bar-tools">${perSel(per)}${qBox('Rechercher un élève')}<span class="small muted">${aps.length} appel(s) · ${fmtH(tot)} d’absence</span><span class="sp"></span><button class="btn ghost sm" onclick="printAbs('${c.id}',${per})"><i class=ic-print></i> Rapport PDF</button><button class="btn ghost sm" onclick="xlsAbs('${c.id}',${per})"><i class=ic-xls></i> Excel</button></div>
    <div class="grid gcol2"><div>${tbl(['Élève', ['Non just.', 'c'], ['Justifiées', 'c'], ['Total', 'c'], ['Retards', 'c']], rows.map(r => `<tr class="click" onclick="ficheEleve('${r.e.id}')"><td>${esc(nomE(r.e))}</td><td class="c">${r.s.A ? `<span class="pill rd">${fmtH(r.s.A)}</span>` : '–'}</td><td class="c">${r.s.AJ ? fmtH(r.s.AJ) : '–'}</td><td class="c"><b>${fmtH(r.s.T)}</b></td><td class="c">${r.s.R || '–'}</td></tr>`))}</div>
    <div class="card"><h3>Derniers appels</h3><div class="list">${recent.map(p => { const a = get('affs', p.affId) || {}; const ab = Object.entries(p.statuts || {}).filter(([, s]) => s.s !== 'P'); return `<div class="li"><div class="tx"><b>${esc(matiere(a.matiereId).nom || '')} · ${fmtDs(p.date)} ${p.hd}</b><small>${esc(nomU(user(a.profId)))} — ${ab.length ? ab.map(([id, s]) => esc(nomE(get('eleves', id))) + ' (' + s.s + (s.motif ? ' : ' + esc(s.motif) : '') + ')').join(', ') : 'tous présents'}</small></div></div>`; }).join('') || '<p class="muted small">Aucun appel.</p>'}</div></div></div>`;
@@ -1756,14 +1777,15 @@ function pvChefDef() { const a = all('users').find(u => u.role === 'admin' && /p
 P.pv = () => {
   const cls = classesE(); if (!cls.length) return empty('Aucune classe.');
   const type = ST.pvtype || 'classe'; const per = curPer();
-  const c = cls.find(x => x.id === ST.acl) || cls[0]; ST.acl = c.id;
+  const choisie = cls.find(x => x.id === ST.acl); const c = choisie || cls[0];
+  if (type === 'classe' && !choisie) return `<div class="card" style="margin-bottom:12px"><div class="bar-tools" style="margin:0"><select onchange="setS('pvtype',this.value)">${selOpts([['classe', 'Procès-verbal du conseil de classe'], ['etab', 'Rapport de synthèse de l’établissement']], type)}</select>${perSel(per)}</div></div>` + grilleClasses(cls, x => `setS('acl','${x.id}')`, { titre: 'Procès-verbal : choisissez la classe', aide: 'Le PV du conseil de classe est calculé automatiquement pour la classe choisie.', sous: x => all('pvs').some(p => p.id === 'pv_' + x.id + '_' + per && p.valide) ? '✔ PV validé' : '' });
   const id = type === 'classe' ? 'pv_' + c.id + '_' + per : 'pv_etab_' + per; const r = pvRec(id);
   const auto = type === 'classe' ? pvTexteAuto(pvData(c.id, per)) : pvTexteEtab(pvSynthese(per));
   const profs = type === 'classe' ? [...new Map(affsClasse(c.id).filter(a => a.profId).map(a => [a.profId, user(a.profId)])).values()] : [];
   const ab = new Set(r.absents || []);
   const ta = (k, l) => `<label>${l} ${r[k] ? '<span class="pill" style="font-size:10px">modifié</span>' : '<span class="small muted">(rédigé automatiquement)</span>'}<textarea id="pv_${k}" style="min-height:${k === 'reco' ? 96 : 110}px">${esc(r[k] || auto[k])}</textarea></label>`;
   const nbOk = all('pvs').filter(p => !p.deleted && String(p.id).endsWith('_' + per) && p.valide).length;
-  return `<div class="card" style="margin-bottom:12px"><div class="bar-tools" style="margin:0"><select onchange="setS('pvtype',this.value)">${selOpts([['classe', 'Procès-verbal du conseil de classe'], ['etab', 'Rapport de synthèse de l’établissement']], type)}</select>${perSel(per)}${type === 'classe' ? `<select onchange="setS('acl',this.value)">${selOpts(cls.map(x => [x.id, x.nom]), c.id)}</select>` : ''}
+  return `<div class="card" style="margin-bottom:12px"><div class="bar-tools" style="margin:0"><select onchange="setS('pvtype',this.value)">${selOpts([['classe', 'Procès-verbal du conseil de classe'], ['etab', 'Rapport de synthèse de l’établissement']], type)}</select>${perSel(per)}${type === 'classe' ? `<button class="btn ghost sm" onclick="setS('acl','')"><i class=ic-grid></i> Toutes les classes</button><select onchange="setS('acl',this.value)">${selOpts(cls.map(x => [x.id, x.nom + ' (' + elevesDe(x.id).length + ')']), c.id)}</select>` : ''}
     <span class="sp"></span><button class="btn" onclick="pvGo('print')"><i class=ic-print></i> Imprimer</button><button class="btn ghost" onclick="pvGo('pdf')"><i class=ic-download></i> PDF</button><button class="btn ghost" onclick="pvGo('xls')"><i class=ic-xls></i> Excel</button>${type === 'classe' ? `<button class="btn ghost" onclick="pvTous()" title="Tous les PV de la période en un seul document"><i class=ic-print></i> Tous les PV</button>` : ''}</div></div>
    <div class="grid pvgrid"><div class="card"><h3>${type === 'classe' ? 'Informations du conseil' : 'Informations du rapport'}${r.valide ? '<span class="pill ok">Validé</span>' : ''}</h3>
      <div class="row2"><label>Date<input type="date" id="pv_date" value="${esc(r.date || '')}"></label>${type === 'classe' ? `<label>Lieu<input id="pv_lieu" value="${esc(r.lieu || salleDe(c))}" placeholder="Salle des professeurs"></label>` : '<span></span>'}</div>
@@ -1816,9 +1838,9 @@ function pvXLS(type, per, cid) {
 P.bulletins = () => {
   assurerConduite(); assurerFrancais();
   const cls = classesE(); if (!cls.length) return empty('Aucune classe.');
-  const c = cls.find(x => x.id === ST.acl) || cls[0]; ST.acl = c.id; const per = curPer();
+  const pk = pickCls(cls, 'acl', { titre: 'Bulletins par classe', aide: 'Choisissez une classe pour voir le classement et imprimer les bulletins.' }); if (!pk.c) return pk.html; const c = pk.c; const per = curPer();
   const d = bulletinData(c.id, per);
-  return `<div class="chips">${cls.map(x => `<button class="chip ${x.id === c.id ? 'on' : ''}" onclick="setS('acl','${x.id}')">${esc(x.nom)}</button>`).join('')}</div>
+  return `${pk.html}
    <div class="bar-tools">${perSel(per)}<span class="sp"></span><button class="btn ghost sm" onclick="xlsReleve('${c.id}',${per})"><i class=ic-xls></i> Relevé Excel</button><button class="btn or" onclick="printBulletins('${c.id}',${per})"><i class=ic-print></i> Tous les bulletins (PDF)</button></div>
    <div class="grid g2 g4" style="margin-bottom:12px"><div class="card stat"><span class="v">${fmtN(d.stats.moy)}</span><span class="l">Moyenne de la classe</span></div><div class="card stat"><span class="v">${d.stats.n ? Math.round(Object.values(d.mg).filter(v => v != null && v >= 10).length * 100 / d.stats.n) : 0}%</span><span class="l">Admis (≥ 10)</span></div><div class="card stat"><span class="v">${fmtN(d.stats.max)}</span><span class="l">Plus forte moyenne</span></div><div class="card stat rd"><span class="v">${fmtN(d.stats.min)}</span><span class="l">Plus faible moyenne</span></div></div>` +
     `<div class="bar-tools">${qBox('Rechercher un élève (nom ou matricule)')}${triSel()}</div>` + tbl(['Rang', 'Élève', ['Moy. générale', 'c'], 'Appréciation', ['Abs. (h)', 'c'], ''], trier(d.els.filter(qEl), e => e, e => d.mg[e.id]).map(e => `<tr><td><b>${d.rg[e.id] || '–'}</b></td><td>${esc(nomE(e))}<br><small class="muted">${esc(e.matricule || '')}</small></td><td class="c">${moyPill(d.mg[e.id])}</td><td class="small">${appr(d.mg[e.id])}</td><td class="c">${absStats(e.id, d.aps).T || '–'}</td><td><button class="btn ghost sm" onclick="printBulletins('${c.id}',${per},'${e.id}')"><i class=ic-print></i> </button></td></tr>`)) +
