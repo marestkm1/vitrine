@@ -1,0 +1,12 @@
+﻿CONTRAT DE LICENCE D'UTILISATION – MOYENPLUS
+
+MOYENPLUS est un logiciel de gestion pédagogique et scolaire conçu et édité par Coach Examen CI – Service Informatique (TCHEA MARES, 07 48 88 46 37).
+
+1. Le logiciel est concédé sous licence, il n'est pas vendu. L'établissement obtient un droit d'utilisation pour la durée de l'abonnement souscrit.
+2. Une période d'essai gratuite de 7 jours est accordée à la première installation. Au-delà, l'utilisation nécessite un code d'activation valable pour un ordinateur.
+3. Les données saisies (élèves, notes, absences, cahiers de textes…) appartiennent à l'établissement. Elles sont enregistrées sur l'ordinateur, dans le dossier Documents\MOYENPLUS, et restent conservées même après expiration de la licence.
+4. L'établissement est responsable de la sauvegarde régulière de ses données (une copie automatique quotidienne est faite dans Documents\MOYENPLUS\Sauvegardes) et de la protection des données personnelles des élèves.
+5. Il est interdit de copier, revendre, modifier ou contourner le système de licence du logiciel.
+6. Le logiciel est fourni tel quel ; l'assistance est assurée par Coach Examen CI – Service Informatique pendant la durée de l'abonnement.
+
+En cliquant sur « J'accepte », vous acceptez les conditions de ce contrat.
