@@ -1,0 +1,28 @@
+# Déploiement MOYENPLUS sur Render (Blueprint)
+databases:
+  - name: moyenplus-db
+    plan: free
+    region: frankfurt
+    databaseName: moyenplus
+    user: moyenplus
+
+services:
+  - type: web
+    name: moyenplus
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: moyenplus
+    buildCommand: npm install
+    startCommand: node server.js
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: moyenplus-db
+          property: connectionString
+      - key: SECRET
+        generateValue: true
+      - key: SUPERADMIN_LOGIN
+        value: superadmin
+      - key: SUPERADMIN_PASSWORD
+        sync: false
