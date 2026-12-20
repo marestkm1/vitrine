@@ -1,11 +1,6 @@
 # Déploiement MOYENPLUS sur Render (Blueprint)
-databases:
-  - name: moyenplus-db
-    plan: free
-    region: frankfurt
-    databaseName: moyenplus
-    user: moyenplus
-
+# Base de données : Neon (PostgreSQL gratuit, sans expiration).
+# L'adresse de la base se règle dans Render > moyenplus > Environment > DATABASE_URL.
 services:
   - type: web
     name: moyenplus
@@ -17,9 +12,7 @@ services:
     startCommand: node server.js
     envVars:
       - key: DATABASE_URL
-        fromDatabase:
-          name: moyenplus-db
-          property: connectionString
+        sync: false
       - key: SECRET
         generateValue: true
       - key: SUPERADMIN_LOGIN
