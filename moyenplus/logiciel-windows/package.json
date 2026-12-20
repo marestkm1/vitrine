@@ -1,0 +1,61 @@
+{
+  "name": "moyenplus",
+  "productName": "MOYENPLUS",
+  "version": "1.0.0",
+  "description": "MOYENPLUS - Gestion pédagogique et scolaire",
+  "main": "src/main.js",
+  "author": "TCHEA MARES - Coach Examen CI - Service Informatique",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win dir --x64 && makensis build/installer.nsi"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "electron": "33.4.11",
+    "electron-builder": "25.1.8",
+    "pe-library": "^1.0.1",
+    "resedit": "^2.0.3",
+    "xlsx": "0.18.5"
+  },
+  "build": {
+    "appId": "ci.coachexamen.moyenplus",
+    "productName": "MOYENPLUS",
+    "copyright": "© 2026 Coach Examen CI – Service Informatique (TCHEA MARES)",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico",
+      "publisherName": "Coach Examen CI - Service Informatique",
+      "legalTrademarks": "MOYENPLUS",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "MOYENPLUS",
+      "artifactName": "MOYENPLUS-Installation-${version}.exe",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "language": "1036",
+      "license": "build/licence.txt",
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh"
+    },
+    "afterPack": "build/afterPack.js",
+    "electronLanguages": [
+      "fr",
+      "en-US"
+    ]
+  }
+}
