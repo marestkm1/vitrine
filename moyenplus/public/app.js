@@ -334,7 +334,7 @@ function pageLogin(msg) {
   if (DESK) return pageLoginDesk(msg);
   const m = LOGIN_MODE || CFG.mode || 'demo';
   $('#app').innerHTML = `<div class="login"><div class="lcard">
-   <div class="brand"><div class="logo">M</div><div><b>MOYENPLUS</b><small>Gestion pédagogique et scolaire</small></div></div>
+   <img class="loglogo" src="logo.png" alt="MOYENPLUS — Logiciel de Gestion Pédagogique et Scolaire">
    <div class="seg"><button class="${m === 'server' ? 'on' : ''}" onclick="LOGIN_MODE='server';pageLogin()">Mon établissement</button><button class="${m === 'demo' ? 'on' : ''}" onclick="LOGIN_MODE='demo';pageLogin()">Démo sur cet appareil</button></div>
    ${msg ? `<div class="notif warn" style="margin-top:10px"><small style="color:#8a5a00">${esc(msg)}</small></div>` : ''}
    ${m === 'server' ? `<label>Adresse du serveur<input id="lsrv" value="${esc(CFG.server || (location.protocol.startsWith('http') ? location.origin : ''))}" placeholder="https://moyenplus.onrender.com"></label>` : ''}
@@ -350,7 +350,7 @@ function pageLogin(msg) {
 function pageLoginDesk(msg) {
   const e = DESK.etab || {};
   $('#app').innerHTML = `<div class="login"><div class="lcard">
-   <div class="brand">${e.logo ? `<img class="elogo" src="${e.logo}" style="width:52px;height:52px">` : '<div class="logo">M</div>'}<div><b style="font-size:${e.nom && e.nom.length > 22 ? 17 : 21}px">${esc(e.nom || 'MOYENPLUS')}</b><small>${e.nom ? 'MOYENPLUS · Gestion pédagogique' : 'Gestion pédagogique et scolaire'}</small></div></div>
+   <div class="brand">${e.logo ? `<img class="elogo" src="${e.logo}" style="width:52px;height:52px">` : '<img class="logo" src="logo-mark.png" alt="MOYENPLUS">'}<div><b style="font-size:${e.nom && e.nom.length > 22 ? 17 : 21}px">${esc(e.nom || 'MOYENPLUS')}</b><small>${e.nom ? 'MOYENPLUS · Gestion pédagogique' : 'Gestion pédagogique et scolaire'}</small></div></div>
    ${msg ? `<div class="notif warn" style="margin-top:10px"><small style="color:#8a5a00">${esc(msg)}</small></div>` : ''}
    <input id="lsrv" type="hidden" value="${esc(location.origin)}">
    <label>Identifiant<input id="llog" autocapitalize="none" autocomplete="username" value="${esc(CFG.lastLogin || '')}"></label>
@@ -363,7 +363,7 @@ function pageLoginDesk(msg) {
 /* Assistant de première installation */
 let SETUP_LOGO = '';
 function pageSetup() {
-  $('#app').innerHTML = `<div class="setup"><div class="box"><div class="hd"><div class="logo">M</div><div><h2>Bienvenue dans MOYENPLUS</h2><small>Configuration de votre établissement — à faire une seule fois</small></div></div><div class="bd form">
+  $('#app').innerHTML = `<div class="setup"><div class="box"><div class="hd"><img class="logo" src="logo-mark.png" alt="MOYENPLUS"><div><h2>Bienvenue dans MOYENPLUS</h2><small>Configuration de votre établissement — à faire une seule fois</small></div></div><div class="bd form">
    <h4>1. Votre établissement</h4>
    <label>Nom de l’établissement *<input id="s_nom" placeholder="ex. Lycée Moderne de Daloa"></label>
    <div class="row2"><label>Ville / commune<input id="s_ville"></label><label>DRENA<input id="s_drena"></label></div>
@@ -470,7 +470,7 @@ function back() { ST.page = ST.stack.pop() || navFor()[0][0]; render(); }
 function openDrawer() {
   const d = document.createElement('div'); d.className = 'drawer'; d.id = 'drawer';
   d.onclick = e => { if (e.target === d) closeDrawer(); };
-  d.innerHTML = `<div class="in"><div class="brand" style="padding:0 8px 12px"><div class="logo">M</div><div><b style="font-size:18px">MOYENPLUS</b><small>${esc(nomU(me()))}</small></div></div><div class="nav">${navFor().map(n => `<a class="${ST.page === n[0] ? 'on' : ''}" onclick="go('${n[0]}')"><span class="ic">${n[2]}</span>${n[1]}</a>`).join('')}<a onclick="logout()"><span class="ic"><i class=ic-logout></i> </span>Déconnexion</a></div></div>`;
+  d.innerHTML = `<div class="in"><div class="brand" style="padding:0 8px 12px"><img class="logo" src="logo-mark.png" alt="MOYENPLUS"><div><b style="font-size:18px">MOYENPLUS</b><small>${esc(nomU(me()))}</small></div></div><div class="nav">${navFor().map(n => `<a class="${ST.page === n[0] ? 'on' : ''}" onclick="go('${n[0]}')"><span class="ic">${n[2]}</span>${n[1]}</a>`).join('')}<a onclick="logout()"><span class="ic"><i class=ic-logout></i> </span>Déconnexion</a></div></div>`;
   document.body.appendChild(d);
 }
 function closeDrawer() { const d = $('#drawer'); if (d) d.remove(); }
@@ -487,7 +487,7 @@ function render() {
   try { body = P[ST.page](); } catch (e) { console.error(e); body = empty('Une erreur est survenue : ' + esc(e.message), '<i class=ic-alert></i> '); }
   const bn = nav.filter(n => n[0] !== '__back').slice(0, 4);
   $('#app').innerHTML = `<div class="shell">
-   <aside class="side"><div class="brand">${etab().logo ? `<img class="elogo" src="${etab().logo}">` : '<div class="logo">M</div>'}<div><b>MOYENPLUS</b><small>${esc(role() === 'super' && !ST.etabView ? 'Administration plateforme' : (etab().nom || ''))}</small></div></div>
+   <aside class="side"><div class="brand">${etab().logo ? `<img class="elogo" src="${etab().logo}">` : '<img class="logo" src="logo-mark.png" alt="MOYENPLUS">'}<div><b>MOYENPLUS</b><small>${esc(role() === 'super' && !ST.etabView ? 'Administration plateforme' : (etab().nom || ''))}</small></div></div>
     <div class="nav">${nav.map(n => `<a class="${ST.page === n[0] ? 'on' : ''}" onclick="go('${n[0]}')"><span class="ic">${n[2]}</span>${n[1]}${n[0] === 'anotes' && navAdminCount() ? ` <span class="nbadge">${navAdminCount()}</span>` : ''}</a>`).join('')}<a onclick="logout()"><span class="ic"><i class=ic-logout></i> </span>Déconnexion</a></div>
     <div class="sfoot">${licPill()}<b>MOYENPLUS</b> v${APP_VERSION}<br>Conçu par Coach Examen CI – Service Informatique<br>Assistance : TCHEA MARES · 07 48 88 46 37</div></aside>
    <main class="main"><div class="top">${ST.stack.length ? `<button class="back" onclick="back()">←</button>` : ''}<h1>${esc(title)}</h1>${syncBadge()}<div class="av" onclick="openDrawer()" title="${esc(nomU(u))}">${esc((u.prenoms || u.nom || '?')[0])}${esc((u.nom || '')[0] || '')}</div></div>
