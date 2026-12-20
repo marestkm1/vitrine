@@ -1,0 +1,11 @@
+{
+  "name": "moyenplus-serveur",
+  "version": "1.0.0",
+  "description": "MOYENPLUS - serveur en ligne (comptes, synchronisation, base de données)",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "author": "TCHEA MARES - Coach Examen CI - Service Informatique",
+  "license": "UNLICENSED",
+  "dependencies": { "express": "^4.21.2", "pg": "^8.13.1", "qrcode": "^1.5.4" }
+}
