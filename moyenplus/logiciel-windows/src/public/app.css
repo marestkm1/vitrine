@@ -13,7 +13,7 @@ h1,h2,h3,h4{margin:0;font-weight:600}
 .lcard{background:#fff;border:1px solid var(--b);border-radius:6px;padding:28px 26px 22px;width:100%;max-width:380px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
 .brand{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .logo{width:40px;height:40px;border-radius:6px;background:var(--p);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:15px;letter-spacing:-.5px;flex:none}
-.logo:after{content:"+";color:#f4a259;margin-left:1px}
+.logo:after{content:none}
 .brand b{font-size:19px;color:var(--p);letter-spacing:.2px}
 .brand small{display:block;color:var(--m);font-size:12px;font-weight:400}
 .seg{display:flex;border:1px solid var(--b);border-radius:4px;margin:16px 0 4px;overflow:hidden}
@@ -492,3 +492,8 @@ body{background:#e9eef4}
 .pvsig b{text-decoration:underline}
 .pvsig span{font-weight:bold}
 .pvtx{break-inside:avoid;page-break-inside:avoid}
+
+/* Logo officiel MOYENPLUS */
+img.logo{display:block;object-fit:contain;background:#fff;padding:2px;border-radius:6px;box-sizing:border-box}
+.side img.logo{width:38px;height:38px}
+.loglogo{display:block;width:230px;max-width:80%;height:auto;margin:0 auto 14px}
