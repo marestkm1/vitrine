@@ -1,7 +1,7 @@
 {
   "name": "moyenplus",
-  "productName": "MOYENPLUS",
-  "version": "1.0.0",
+  "productName": "Coach Examen",
+  "version": "1.1.0",
   "description": "MOYENPLUS - Gestion pédagogique et scolaire",
   "main": "src/main.js",
   "author": "TCHEA MARES - Coach Examen CI - Service Informatique",
@@ -20,7 +20,7 @@
   },
   "build": {
     "appId": "ci.coachexamen.moyenplus",
-    "productName": "MOYENPLUS",
+    "productName": "Coach Examen",
     "copyright": "© 2026 Coach Examen CI – Service Informatique (TCHEA MARES)",
     "directories": {
       "output": "dist",
@@ -44,7 +44,7 @@
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
       "shortcutName": "MOYENPLUS",
-      "artifactName": "MOYENPLUS-Installation-${version}.exe",
+      "artifactName": "Coach-Examen-Installation-${version}.exe",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "language": "1036",
