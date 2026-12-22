@@ -104,11 +104,13 @@ function canRead(u, c, r, ctx) {
   }
   return false;
 }
+function periodeOuverte(etabId, per) { const e = store.get('etabs', etabId); return !!(e && Array.isArray(e.periodesOuvertes) && e.periodesOuvertes.map(Number).includes(+per)); }
 function canWrite(u, c, rec, cur, ctx) {
   if (u.role === 'super') return true;
   if (c === 'etabs') return u.role === 'admin' && rec.id === u.etabId;
   if (rec.etabId !== u.etabId || (cur && cur.etabId !== u.etabId)) return false;
   if (u.role === 'admin') { if (c === 'users') return ['prof', 'admin'].includes(rec.role) && (!cur || cur.role !== 'super'); return true; }
+  if ((c === 'evals' || c === 'envois') && !periodeOuverte(u.etabId, rec.periode != null ? rec.periode : cur && cur.periode)) return false; // trimestre non ouvert par l'administration
   switch (c) {
     case 'evals': case 'appels': case 'cahier': case 'lecons': return ctx.affIds.has(rec.affId) && (!cur || ctx.affIds.has(cur.affId));
     case 'journal': return rec.userId === u.id;
