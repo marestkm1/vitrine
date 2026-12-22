@@ -1,10 +1,10 @@
 'use strict';
 /* =========================================================
-   MOYENPLUS — Application de gestion pédagogique (v1.0)
+   Coach Examen — Application de gestion pédagogique (v1.0)
    Appli enseignant + Espace établissement + Super admin
    Fonctionne hors connexion et se synchronise avec le serveur
    ========================================================= */
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 const DEFAULT_SERVER = 'https://moyenplus.onrender.com'; // adresse du serveur en ligne (à adapter après la mise en ligne)
 let DESK = null; // informations du logiciel installé (mode réseau local)
 const CREDIT = 'Coach Examen CI – Service Informatique · TCHEA MARES · 07 48 88 46 37';
@@ -137,16 +137,17 @@ const FR_PARTS = ['FRANCAIS', 'ORTHO', 'ORAL'];
    (composition, orthographe-grammaire, expression orale), elles forment une seule note FR
    (leur moyenne) avec le coefficient du Français. */
 function detailGen(cid, eid, per, mmGet) {
-  let s = 0, k = 0, bonus = 0; const fr = []; let frC = null;
+  let s = 0, k = 0, bonus = 0, nAcad = 0; const fr = []; let frC = null;
   const affs = affsClasse(cid); const parts = affs.filter(a => FR_PARTS.includes(codeSig(matiere(a.matiereId))));
   const grp = parts.length > 1;
   affs.forEach(a => {
     const m = mmGet ? mmGet(a, eid) : moyMat(a.id, eid, per); const c = +a.coef || 1;
     if (codeSig(matiere(a.matiereId)) === 'BONUS') { if (m != null) bonus += m; return; }
     if (grp && parts.includes(a)) { const code = codeSig(matiere(a.matiereId)); if (code === 'FRANCAIS' || frC == null) frC = code === 'FRANCAIS' ? c : Math.max(frC || 0, c); if (m != null) fr.push(m); return; }
-    if (m == null) return; s += m * c; k += c;
+    if (m == null) return; s += m * c; k += c; if (codeSig(matiere(a.matiereId)) !== 'CONDUITE') nAcad++;
   });
-  const frM = fr.length ? avg(fr) : null; if (frM != null) { s += frM * frC; k += frC; }
+  const frM = fr.length ? avg(fr) : null; if (frM != null) { s += frM * frC; k += frC; nAcad++; }
+  if (!nAcad) return { tot: 0, tcf: 0, mg: null, fr: null, frCoef: frC, grp }; // aucune moyenne de matière (la Conduite seule ne classe pas l'élève)
   if (k) s += bonus; // points de bonus ajoutés au total
   return { tot: s, tcf: k, mg: k ? s / k : null, fr: frM, frCoef: frC, grp };
 }
@@ -268,8 +269,8 @@ function fitPrint(landscape, measureOnly) {
 }
 function printDoc(title, pages, landscape, noCredit, bare) {
   const e = etab(); const c = conf();
-  const head = `<div class="ph">${e.logo ? `<img src="${e.logo}">` : ''}<div><b>${esc(e.nom || 'MOYENPLUS')}</b><br><small>${esc(e.ville || '')}${e.drena ? ' · DRENA ' + esc(e.drena) : ''}${e.tel ? ' · ' + esc(e.tel) : ''}<br>Année scolaire ${esc(c.annee)}</small></div><div class="pt">${esc(title)}</div></div>`;
-  const foot = `<div class="pf">Édité le ${new Date().toLocaleString('fr-FR')}${noCredit ? '' : ' — MOYENPLUS · ' + CREDIT}</div>`;
+  const head = `<div class="ph">${e.logo ? `<img src="${e.logo}">` : ''}<div><b>${esc(e.nom || 'Coach Examen')}</b><br><small>${esc(e.ville || '')}${e.drena ? ' · DRENA ' + esc(e.drena) : ''}${e.tel ? ' · ' + esc(e.tel) : ''}<br>Année scolaire ${esc(c.annee)}</small></div><div class="pt">${esc(title)}</div></div>`;
+  const foot = `<div class="pf">Édité le ${new Date().toLocaleString('fr-FR')}${noCredit ? '' : ' — Coach Examen · ' + CREDIT}</div>`;
   pages = Array.isArray(pages) ? pages : [pages];
   const fill = l => { $('#print').innerHTML = `<style>@page{size:A4 ${l ? 'landscape' : 'portrait'};margin:10mm}</style>` + pages.map(p => `<div class="pp">${bare ? '' : head}${p}${bare ? '' : foot}</div>`).join(''); return fitPrint(l); };
   // trop large pour une page en portrait : passage automatique en paysage
@@ -351,7 +352,7 @@ function pageLogin(msg) {
   if (DESK) return pageLoginDesk(msg);
   const m = LOGIN_MODE || CFG.mode || 'demo';
   $('#app').innerHTML = `<div class="login"><div class="lcard">
-   <img class="loglogo" src="logo.png" alt="MOYENPLUS — Logiciel de Gestion Pédagogique et Scolaire">
+   <img class="loglogo" src="logo.png" alt="Coach Examen CI"><div class="logsub"><b>Coach Examen</b><span>Logiciel de gestion pédagogique et scolaire</span></div>
    <div class="seg"><button class="${m === 'server' ? 'on' : ''}" onclick="LOGIN_MODE='server';pageLogin()">Mon établissement</button><button class="${m === 'demo' ? 'on' : ''}" onclick="LOGIN_MODE='demo';pageLogin()">Démo sur cet appareil</button></div>
    ${msg ? `<div class="notif warn" style="margin-top:10px"><small style="color:#8a5a00">${esc(msg)}</small></div>` : ''}
    ${m === 'server' ? `<label>Adresse du serveur<input id="lsrv" value="${esc(CFG.server || (location.protocol.startsWith('http') ? location.origin : ''))}" placeholder="https://moyenplus.onrender.com"></label>` : ''}
@@ -367,20 +368,20 @@ function pageLogin(msg) {
 function pageLoginDesk(msg) {
   const e = DESK.etab || {};
   $('#app').innerHTML = `<div class="login"><div class="lcard">
-   <div class="brand">${e.logo ? `<img class="elogo" src="${e.logo}" style="width:52px;height:52px">` : '<img class="logo" src="logo-mark.png" alt="MOYENPLUS">'}<div><b style="font-size:${e.nom && e.nom.length > 22 ? 17 : 21}px">${esc(e.nom || 'MOYENPLUS')}</b><small>${e.nom ? 'MOYENPLUS · Gestion pédagogique' : 'Gestion pédagogique et scolaire'}</small></div></div>
+   <div class="brand">${e.logo ? `<img class="elogo" src="${e.logo}" style="width:52px;height:52px">` : '<img class="logo" src="logo-mark.png" alt="Coach Examen">'}<div><b style="font-size:${e.nom && e.nom.length > 22 ? 17 : 21}px">${esc(e.nom || 'Coach Examen')}</b><small>${e.nom ? 'Coach Examen · Gestion pédagogique' : 'Gestion pédagogique et scolaire'}</small></div></div>
    ${msg ? `<div class="notif warn" style="margin-top:10px"><small style="color:#8a5a00">${esc(msg)}</small></div>` : ''}
    <input id="lsrv" type="hidden" value="${esc(location.origin)}">
    <label>Identifiant<input id="llog" autocapitalize="none" autocomplete="username" value="${esc(CFG.lastLogin || '')}"></label>
    <label>Mot de passe<input id="lpw" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"></label>
    <button class="btn block" id="lbtn" onclick="doLogin()">Se connecter</button>
    <p class="small muted" style="margin-top:14px">Vos identifiants vous sont remis par l’administration de l’établissement.</p>
-   <div class="credit">MOYENPLUS v${esc(DESK.version || APP_VERSION)} · ${CREDIT}</div>
+   <div class="credit">Coach Examen v${esc(DESK.version || APP_VERSION)} · ${CREDIT}</div>
   </div></div>`;
 }
 /* Assistant de première installation */
 let SETUP_LOGO = '';
 function pageSetup() {
-  $('#app').innerHTML = `<div class="setup"><div class="box"><div class="hd"><img class="logo" src="logo-mark.png" alt="MOYENPLUS"><div><h2>Bienvenue dans MOYENPLUS</h2><small>Configuration de votre établissement — à faire une seule fois</small></div></div><div class="bd form">
+  $('#app').innerHTML = `<div class="setup"><div class="box"><div class="hd"><img class="logo" src="logo-mark.png" alt="Coach Examen"><div><h2>Bienvenue dans Coach Examen</h2><small>Configuration de votre établissement — à faire une seule fois</small></div></div><div class="bd form">
    <h4>1. Votre établissement</h4>
    <label>Nom de l’établissement *<input id="s_nom" placeholder="ex. Lycée Moderne de Daloa"></label>
    <div class="row2"><label>Ville / commune<input id="s_ville"></label><label>DRENA<input id="s_drena"></label></div>
@@ -417,8 +418,8 @@ function fillL(l) { $('#llog').value = l; $('#lpw').value = 'demo123'; }
 async function resetDemo() { confirmBox('Effacer toutes les données de démo sur cet appareil et recréer l’exemple ?', async () => { CFG.mode = 'demo'; resetLocal(); await seedDemo(); toast('Démo réinitialisée'); pageLogin(); }, 'Réinitialiser', true); }
 function etabBloque(eid) {
   const e = get('etabs', eid); if (!e) return 'Établissement introuvable.';
-  if (e.actif === false) return 'Votre établissement est suspendu. Contactez MOYENPLUS.';
-  if (e.finAbonnement && e.finAbonnement < today()) return 'L’abonnement de votre établissement a expiré le ' + fmtDs(e.finAbonnement) + '. Contactez MOYENPLUS pour le renouveler.';
+  if (e.actif === false) return 'Votre établissement est suspendu. Contactez Coach Examen.';
+  if (e.finAbonnement && e.finAbonnement < today()) return 'L’abonnement de votre établissement a expiré le ' + fmtDs(e.finAbonnement) + '. Contactez Coach Examen pour le renouveler.';
   return null;
 }
 async function doLogin() {
@@ -487,7 +488,7 @@ function back() { ST.page = ST.stack.pop() || navFor()[0][0]; render(); }
 function openDrawer() {
   const d = document.createElement('div'); d.className = 'drawer'; d.id = 'drawer';
   d.onclick = e => { if (e.target === d) closeDrawer(); };
-  d.innerHTML = `<div class="in"><div class="brand" style="padding:0 8px 12px"><img class="logo" src="logo-mark.png" alt="MOYENPLUS"><div><b style="font-size:18px">MOYENPLUS</b><small>${esc(nomU(me()))}</small></div></div><div class="nav">${navFor().map(n => `<a class="${ST.page === n[0] ? 'on' : ''}" onclick="go('${n[0]}')"><span class="ic">${n[2]}</span>${n[1]}</a>`).join('')}<a onclick="logout()"><span class="ic"><i class=ic-logout></i> </span>Déconnexion</a></div></div>`;
+  d.innerHTML = `<div class="in"><div class="brand" style="padding:0 8px 12px"><img class="logo" src="logo-mark.png" alt="Coach Examen"><div><b style="font-size:18px">Coach Examen</b><small>${esc(nomU(me()))}</small></div></div><div class="nav">${navFor().map(n => `<a class="${ST.page === n[0] ? 'on' : ''}" onclick="go('${n[0]}')"><span class="ic">${n[2]}</span>${n[1]}</a>`).join('')}<a onclick="logout()"><span class="ic"><i class=ic-logout></i> </span>Déconnexion</a></div></div>`;
   document.body.appendChild(d);
 }
 function closeDrawer() { const d = $('#drawer'); if (d) d.remove(); }
@@ -504,9 +505,9 @@ function render() {
   try { body = P[ST.page](); } catch (e) { console.error(e); body = empty('Une erreur est survenue : ' + esc(e.message), '<i class=ic-alert></i> '); }
   const bn = nav.filter(n => n[0] !== '__back').slice(0, 4);
   $('#app').innerHTML = `<div class="shell">
-   <aside class="side"><div class="brand">${etab().logo ? `<img class="elogo" src="${etab().logo}">` : '<img class="logo" src="logo-mark.png" alt="MOYENPLUS">'}<div><b>MOYENPLUS</b><small>${esc(role() === 'super' && !ST.etabView ? 'Administration plateforme' : (etab().nom || ''))}</small></div></div>
+   <aside class="side"><div class="brand">${etab().logo ? `<img class="elogo" src="${etab().logo}">` : '<img class="logo" src="logo-mark.png" alt="Coach Examen">'}<div><b>Coach Examen</b><small>${esc(role() === 'super' && !ST.etabView ? 'Administration plateforme' : (etab().nom || ''))}</small></div></div>
     <div class="nav">${nav.map(n => `<a class="${ST.page === n[0] ? 'on' : ''}" onclick="go('${n[0]}')"><span class="ic">${n[2]}</span>${n[1]}${n[0] === 'anotes' && navAdminCount() ? ` <span class="nbadge">${navAdminCount()}</span>` : ''}</a>`).join('')}<a onclick="logout()"><span class="ic"><i class=ic-logout></i> </span>Déconnexion</a></div>
-    <div class="sfoot">${licPill()}<b>MOYENPLUS</b> v${APP_VERSION}<br>Conçu par Coach Examen CI – Service Informatique<br>Assistance : TCHEA MARES · 07 48 88 46 37</div></aside>
+    <div class="sfoot">${licPill()}<b>Coach Examen</b> v${APP_VERSION}<br>Conçu par Coach Examen CI – Service Informatique<br>Assistance : TCHEA MARES · 07 48 88 46 37</div></aside>
    <main class="main"><div class="top">${ST.stack.length ? `<button class="back" onclick="back()">←</button>` : ''}<h1>${esc(title)}</h1>${syncBadge()}<div class="av" onclick="openDrawer()" title="${esc(nomU(u))}">${esc((u.prenoms || u.nom || '?')[0])}${esc((u.nom || '')[0] || '')}</div></div>
     <div class="content">${body}</div></main>
    <nav class="bnav">${bn.map(n => `<a class="${ST.page === n[0] ? 'on' : ''}" onclick="go('${n[0]}')"><span class="ic">${n[2]}</span>${n[1].split(' ')[0]}</a>`).join('')}<a onclick="openDrawer()"><span class="ic"><i class=ic-menu></i> </span>Menu</a></nav></div>`;
@@ -922,7 +923,7 @@ function bandeauAbo() {
   const e = etab(); if (!e.finAbonnement || role() !== 'admin') return '';
   const j = Math.ceil((new Date(e.finAbonnement + 'T23:59') - Date.now()) / 864e5);
   if (j > 30) return '';
-  return `<div class="notif warn" style="margin-bottom:12px"><i class=ic-alert></i><div><b>${e.formule === 'Essai' ? 'Période d’essai' : 'Abonnement'} : ${j > 0 ? j + ' jour(s) restant(s)' : 'expiré'} (fin le ${fmtDs(e.finAbonnement)})</b><small>Abonnement annuel MOYENPLUS : ${fmtF(TARIF_ANNUEL)}. Paiement par Wave ou Mobile Money auprès de Coach Examen CI — TCHEA MARES, 07 48 88 46 37 (WhatsApp). <a href="https://wa.me/2250748884637?text=${encodeURIComponent('Bonjour, je souhaite renouveler l’abonnement MOYENPLUS de ' + (e.nom || ''))}" target="_blank" rel="noopener">Écrire sur WhatsApp</a></small></div></div>`;
+  return `<div class="notif warn" style="margin-bottom:12px"><i class=ic-alert></i><div><b>${e.formule === 'Essai' ? 'Période d’essai' : 'Abonnement'} : ${j > 0 ? j + ' jour(s) restant(s)' : 'expiré'} (fin le ${fmtDs(e.finAbonnement)})</b><small>Abonnement annuel Coach Examen : ${fmtF(TARIF_ANNUEL)}. Paiement par Wave ou Mobile Money auprès de Coach Examen CI — TCHEA MARES, 07 48 88 46 37 (WhatsApp). <a href="https://wa.me/2250748884637?text=${encodeURIComponent('Bonjour, je souhaite renouveler l’abonnement Coach Examen de ' + (e.nom || ''))}" target="_blank" rel="noopener">Écrire sur WhatsApp</a></small></div></div>`;
 }
 P.adash = () => {
   const cls = classesE(), profs = profsE(), els = cls.reduce((n, c) => n + elevesDe(c.id).length, 0);
@@ -1079,8 +1080,8 @@ function delAff(id) { const a = get('affs', id); if (codeSig(matiere(a.matiereId
 function notify(to, titre, msg, kind) { put('notifs', { etabId: etabId(), to, titre, msg, kind: kind || 'info', at: Date.now(), auteur: nomU(me()) }); }
 /* élèves */
 P.aeleves = () => {
-  const cls = classesE(); if (!cls.length) return empty('Créez d’abord vos classes.', '<i class=ic-school></i> ', `<button class="btn" onclick="go('classes')">Classes</button>`);
-  const pk = pickCls(cls, 'ecl', { titre: 'Élèves par classe', aide: 'Choisissez une classe pour gérer ses élèves (ajout, import Excel, photos).' }); if (!pk.c) return pk.html; const c = pk.c; const els = elevesDe(c.id);
+  const cls = classesE(); if (!cls.length) return empty('Aucune classe. Créez vos classes, ou importez un fichier de moyennes SIGFNE : la classe et ses élèves seront créés automatiquement.', '<i class=ic-school></i> ', `<button class="btn" onclick="go('classes')">Classes</button> <button class="btn or" onclick="importSigfne()">Importer un fichier SIGFNE</button>`);
+  const pk = pickCls(cls, 'ecl', { titre: 'Élèves par classe', aide: 'Choisissez une classe pour gérer ses élèves (ajout, import Excel, photos).' }); if (!pk.c) return `<div class="bar-tools"><span class="sp"></span><button class="btn ghost" onclick="importSigfne()"><i class=ic-download></i> Importer un fichier SIGFNE (élèves + moyennes)</button></div>` + pk.html; const c = pk.c; const els = elevesDe(c.id);
   const q = (ST.eq2 || '').toLowerCase(); const f = els.filter(e => !q || (nomE(e) + ' ' + (e.matricule || '')).toLowerCase().includes(q));
   return `${pk.html}
    <div class="bar-tools"><input placeholder="Rechercher" value="${esc(ST.eq2 || '')}" onchange="setS('eq2',this.value)"><span class="sp"></span><button class="btn ghost sm" onclick="importEleves()"><i class=ic-download></i> Importer (Excel/CSV)</button><button class="btn ghost sm" onclick="document.getElementById('phlot').click()">Importer des photos</button><input type="file" id="phlot" accept="image/*" multiple style="display:none" onchange="photosLot(this)"><button class="btn ghost sm" onclick="xlsEleves('${c.id}')"><i class=ic-xls></i> Exporter</button><button class="btn or" onclick="editEleve()"><i class=ic-plus></i> Élève</button></div>
@@ -1362,7 +1363,7 @@ function verifData(cid, per) {
     const val = a => a ? moyMat(a.id, e.id, per) : null;
     cols.forEach(([lab, k]) => {
       if (k === '_FR') v[lab] = parts ? d.fr : val(byCode.FRANCAIS);
-      else if (k === 'FRANCAIS') v[lab] = parts ? val(byCode.FRANCAIS) : null;
+      else if (k === 'FRANCAIS') v[lab] = parts && (val(byCode.ORTHO) != null || val(byCode.ORAL) != null) ? val(byCode.FRANCAIS) : null; // moyenne seule : colonne FR uniquement
       else if (byCode[k]) v[lab] = val(byCode[k]);
       else { const a = affs.find(x => x.id === k); v[lab] = a ? val(a) : null; }
     });
@@ -1487,22 +1488,102 @@ const valSig = (v, code) => { if (v == null || v === '' || isNaN(v)) return null
 P.sigfne = () => {
   const c = conf(); const e = etab(); const per = curPer();
   const nivs = [...new Set(classesE().map(x => x.niveau))].sort((a, b) => NIVEAUX.indexOf(a) - NIVEAUX.indexOf(b));
-  if (!nivs.length) return empty('Créez d’abord vos classes.');
+  if (!nivs.length) return empty('Aucune classe pour l’instant. Créez vos classes, ou importez directement un fichier de moyennes SIGFNE : la classe, les élèves et les moyennes seront créés.', '<i class=ic-upload></i> ', `<button class="btn or" onclick="importSigfne()">Importer un fichier SIGFNE</button>`);
   const niv = nivs.includes(ST.snv) ? ST.snv : nivs[0]; ST.snv = niv;
   const cls = classesE().filter(x => x.niveau === niv);
   const affs = cls.flatMap(x => affsClasse(x.id));
   const mats = [...new Set(affs.map(a => a.matiereId))].map(matiere).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   const recues = cls.map(x => { const af = affsClasse(x.id); return { x, n: af.filter(a => officielDe(a.id, per)).length, t: af.length }; });
   return `<div class="card" style="margin-bottom:12px"><h3>Déposer les moyennes sur la plateforme SIGFNE</h3>
-    <ol class="small" style="margin:0;padding-left:18px;line-height:1.85"><li>Sur <a href="https://agfne.sigfne.net/admin/" target="_blank" rel="noopener">agfne.sigfne.net/admin</a>, téléchargez le fichier Excel des moyennes du niveau (ex. <i>Moyennes_2627_T1_240208_3EME_1.xlsx</i>).</li><li>Ici, cliquez sur <b>« Remplir le fichier SIGFNE »</b> et choisissez ce fichier : MOYENPLUS le complète élève par élève grâce au matricule.</li><li>Sur la plateforme : <b>« Importer un fichier »</b>, vérifiez les valeurs affichées, puis <b>« Enregistrer »</b>.</li></ol>
+    <ol class="small" style="margin:0;padding-left:18px;line-height:1.85"><li>Sur <a href="https://agfne.sigfne.net/admin/" target="_blank" rel="noopener">agfne.sigfne.net/admin</a>, téléchargez le fichier Excel des moyennes du niveau (ex. <i>Moyennes_2627_T1_240208_3EME_1.xlsx</i>).</li><li>Ici, cliquez sur <b>« Remplir le fichier SIGFNE »</b> et choisissez ce fichier : Coach Examen le complète élève par élève grâce au matricule.</li><li>Sur la plateforme : <b>« Importer un fichier »</b>, vérifiez les valeurs affichées, puis <b>« Enregistrer »</b>.</li></ol>
     <p class="small muted" style="margin:8px 0 0">Seules les moyennes <b>récupérées</b> (Réception des moyennes) sont exportées. Case vide = la plateforme garde sa valeur actuelle. La moyenne générale n’est pas exportée : la plateforme la calcule.</p></div>
    ${!e.codeEtab ? `<div class="notif warn" style="margin-bottom:12px"><i class=ic-alert></i><div><b>Code établissement manquant</b><small>Renseignez-le dans <a onclick="go('params')">Paramètres</a> (ex. 240208), ou importez une première fois le fichier téléchargé sur SIGFNE : le code et le nom officiel seront lus automatiquement.</small></div></div>` : ''}
    <div class="bar-tools"><select onchange="setS('snv',this.value)">${selOpts(nivs.map(n => [n, 'Niveau ' + n]), niv)}</select>${perSel(per)}<span class="sp"></span>
     <button class="btn or" onclick="document.getElementById('sigf').click()"><i class=ic-upload></i> Remplir le fichier SIGFNE</button><input type="file" id="sigf" accept=".xlsx" style="display:none" onchange="remplirSig(this)">
-    <button class="btn ghost" onclick="genererSig('${niv}',${per})"><i class=ic-xls></i> Créer le fichier du niveau</button></div>
+    <button class="btn ghost" onclick="genererSig('${niv}',${per})"><i class=ic-xls></i> Créer le fichier du niveau</button><button class="btn ghost" onclick="importSigfne()" title="Créer la classe, les élèves et les moyennes à partir d'un fichier SIGFNE déjà rempli"><i class=ic-download></i> Importer un fichier SIGFNE</button></div>
    <div class="grid gcol2"><div class="card"><h3>Moyennes récupérées — ${esc(perLabel(per))}</h3>${recues.map(r => `<div class="li"><div class="tx"><b>${esc(r.x.nom)}</b><small>${elevesDe(r.x.id).length} élèves · ${elevesDe(r.x.id).filter(el => !el.matricule).length ? `<span style="color:var(--r)">${elevesDe(r.x.id).filter(el => !el.matricule).length} sans matricule</span>` : 'matricules complets'}</small></div><span class="pill ${r.n === r.t && r.t ? 'gr' : r.n ? 'or' : 'rd'}">${r.n}/${r.t} matières</span></div>`).join('')}</div>
    <div class="card"><h3>Correspondance des matières</h3><p class="small muted" style="margin-top:-4px">Code de colonne utilisé dans le fichier SIGFNE.</p>${mats.map(m => `<div class="li"><div class="tx"><b>${esc(m.nom)}</b></div><select onchange="put('matieres',{id:'${m.id}',codeSigfne:this.value},'Code SIGFNE de '+${JSON.stringify(m.nom).replace(/"/g, '&quot;')}+' : '+this.value);toast('Enregistré',1000)"><option value="">— Ne pas exporter —</option>${selOpts(SIG_CODES.map(x => [x[0], x[0] + ' (' + x[1] + ')']), codeSig(m))}</select></div>`).join('')}</div></div>`;
 };
+
+/* ----- Import d'un fichier SIGFNE déjà rempli : crée la classe, les élèves, les matières et les moyennes récupérées ----- */
+const OPTION_SIG = ['ALL', 'ESP', 'ART', 'MUS']; // matières au choix : ligne masquée sur le bulletin si l'élève ne la suit pas
+const COEF_SIG = { FRANCAIS: 3, ORTHO: 1, ORAL: 1, ANGLAIS: 2, ALL: 2, ESP: 2, HG: 2, MATHS: 3, PHYSIQUE: 2, SVT: 2, EPS: 1, EDHC: 1, ART: 1, MUS: 1, TIC: 1, CONDUITE: 1, BONUS: 1, PHILO: 2 };
+const NIV_SIG = Object.fromEntries(Object.entries(SIG_NIV).map(([k, v]) => [v, k]));
+let SIGIMP = null;
+function importSigfne() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.xlsx'; i.onchange = () => lireSigImport(i.files[0]); i.click(); }
+async function lireSigImport(f) {
+  if (!f) return;
+  try {
+    const X = await loadXLSX(); const wb = X.read(await f.arrayBuffer(), { type: 'array' });
+    const ws = wb.Sheets['Saisie'] || wb.Sheets[wb.SheetNames[0]];
+    const rows = X.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
+    const hr = rows.findIndex(r => r && String(r[0] || '').trim().toLowerCase() === 'matricule');
+    if (hr < 0) throw new Error('colonne « Matricule » introuvable : est-ce bien un fichier de moyennes SIGFNE ?');
+    const hdr = rows[hr].map(h => String(h || '').trim().toUpperCase());
+    const idf = lireIdentiteSig(X, wb);
+    const codes = hdr.map((h, i) => [h, i]).filter(([h]) => SIG_CODES.some(x => x[0] === h));
+    const eleves = rows.slice(hr + 1).filter(r => r && String(r[0] || '').trim()).map(r => {
+      const notes = {}; codes.forEach(([h, i]) => { const v = r[i]; if (v == null || v === '') return; const x = parseFloat(String(v).replace(',', '.')); if (isNaN(x) || x === 21 || x === 22) return; const y = valSig(x, h); if (y != null) notes[h] = y; });
+      return { mat: String(r[0]).trim().toUpperCase(), nom: String(r[1] || '').replace(/\s+/g, ' ').trim(), notes };
+    });
+    if (!eleves.length) throw new Error('aucun élève dans le fichier.');
+    const utiles = codes.map(c => c[0]).filter(h => eleves.some(e => h in e.notes));
+    const niv = NIV_SIG[String(idf.niv || '').toUpperCase()] || (String(f.name).match(/_(6|5|4|3)EME/i) ? RegExp.$1 + 'ème' : '');
+    const num = (String(f.name).match(/_(?:6|5|4|3)EME_(\d+)/i) || [])[1];
+    const per = idf.per || curPer();
+    SIGIMP = { f: f.name, idf, eleves, utiles, niv, per };
+    const cls = classesE().filter(c => !niv || c.niveau === niv);
+    const defNom = niv ? niv + ' ' + (num || '1') : '';
+    const exist = classesE().find(c => c.nom.toLowerCase() === defNom.toLowerCase());
+    const et = etab(); const autre = idf.code && et.codeEtab && String(idf.code) !== String(et.codeEtab);
+    const nM = eleves.filter(e => Object.keys(e.notes).length).length;
+    openModal('Importer un fichier SIGFNE', `${autre ? `<div class="notif warn"><i class=ic-alert></i><div><b>Établissement différent</b><small>Le fichier est celui de <b>${esc(idf.code)} ${esc(idf.nom || '')}</b>, votre code est ${esc(et.codeEtab)}.</small></div></div>` : ''}
+      <div class="li"><div class="tx"><b>${esc(idf.nom || 'Établissement')}</b><small>Code ${esc(idf.code || '—')} · Niveau ${esc(idf.niv || niv || '—')} · ${esc(perLabel(per))} · ${esc(idf.annee || conf().annee)}</small></div></div>
+      <p class="small">${eleves.length} élèves dans le fichier, dont <b>${nM}</b> avec des moyennes. Matières trouvées : ${utiles.map(h => `<span class="pill">${esc((SIG_CODES.find(x => x[0] === h) || [h, h])[1])}</span>`).join(' ') || '—'}</p>
+      <label>Classe de destination<select id="sicl" onchange="document.getElementById('sinewl').style.display=this.value==='__new'?'':'none'">${cls.map(c => `<option value="${c.id}"${exist && exist.id === c.id ? ' selected' : ''}>${esc(c.nom)} (${elevesDe(c.id).length} élèves)</option>`).join('')}<option value="__new"${exist ? '' : ' selected'}>+ Créer une nouvelle classe</option></select></label>
+      <label id="sinewl" style="${exist ? 'display:none' : ''}">Nom de la nouvelle classe<input id="sinew" value="${esc(defNom)}" placeholder="ex. 3ème 1"></label>
+      <label class="chk" style="display:flex;gap:8px;align-items:center;font-weight:normal"><input type="checkbox" id="simoy" checked style="width:auto;margin:0"> Enregistrer les moyennes comme <b>récupérées</b> (${esc(perLabel(per))})</label>
+      <p class="small muted">Les élèves sont reconnus par leur matricule : un élève déjà enregistré est mis à jour, pas dupliqué. Les coefficients proposés sont modifiables ensuite dans « Affectations et coefficients ».</p>`,
+      `<button class="btn ghost" onclick="closeModal()">Annuler</button><button class="btn gr" onclick="faireSigImport()">Importer</button>`);
+  } catch (e) { toast('Impossible de lire ce fichier : ' + e.message, 6000); }
+}
+function faireSigImport() {
+  const S = SIGIMP; if (!S) return; let cid = $('#sicl').value;
+  if (cid === '__new') {
+    const nom = ($('#sinew').value || '').trim(); if (!nom) return toast('Donnez un nom à la classe');
+    const ex = classesE().find(c => c.nom.toLowerCase() === nom.toLowerCase());
+    cid = ex ? ex.id : put('classes', { etabId: etabId(), nom, niveau: S.niv || (nom.match(/^\S+/) || [''])[0] }, 'Classe créée (import SIGFNE) : ' + nom).id;
+  }
+  const c = classe(cid); const et = etab();
+  if (S.idf.code && (!et.codeEtab || !et.nomOfficiel)) put('etabs', { id: etabId(), codeEtab: et.codeEtab || S.idf.code, nomOfficiel: et.nomOfficiel || S.idf.nom || '' }, 'Code et nom SIGFNE enregistrés : ' + S.idf.code);
+  // élèves
+  const parMat = {}; E('eleves').forEach(e => { if (e.matricule) parMat[String(e.matricule).trim().toUpperCase()] = e; });
+  let nNew = 0, nUpd = 0; const ids = {};
+  S.eleves.forEach(x => {
+    const p = x.nom.split(' '); const nom = p.shift() || x.nom; const prenoms = p.join(' ');
+    const ex = parMat[x.mat];
+    if (ex) { put('eleves', { id: ex.id, classeId: cid, nomOfficiel: x.nom }); ids[x.mat] = ex.id; nUpd++; }
+    else { const r = put('eleves', { etabId: etabId(), classeId: cid, matricule: x.mat, nom, prenoms, nomOfficiel: x.nom, statut: 'Affecté' }); ids[x.mat] = r.id; nNew++; }
+  });
+  // matières et affectations
+  let nMat = 0, nMoy = 0; const affs = affsClasse(cid);
+  S.utiles.forEach(code => {
+    let m = E('matieres').find(y => codeSig(y) === code);
+    if (!m) { const lib = (SIG_CODES.find(y => y[0] === code) || [code, code])[1]; m = put('matieres', { etabId: etabId(), nom: lib, code: code.slice(0, 4), coef: COEF_SIG[code] || 1, codeSigfne: code }, 'Matière créée (import SIGFNE) : ' + lib); }
+    let a = affs.find(y => y.matiereId === m.id);
+    if (!a) { a = put('affs', { etabId: etabId(), classeId: cid, matiereId: m.id, coef: COEF_SIG[code] || +m.coef || 1, profId: '' }); affs.push(a); nMat++; }
+    if (!$('#simoy').checked) return;
+    const o = officielDe(a.id, S.per); const notes = { ...(o ? o.notes : {}) };
+    S.eleves.forEach(x => { if (code in x.notes) { notes[ids[x.mat]] = x.notes[code]; nMoy++; } });
+    put('officiel', { id: offId(a.id, S.per), etabId: etabId(), affId: a.id, periode: S.per, notes, source: 'Import SIGFNE', recupereLe: Date.now(), recuperePar: nomU(me()) });
+  });
+  assurerConduite([cid]); assurerFrancais([cid]);
+  logJ('Création', 'envois', { id: uid(), etabId: etabId() }, `Import SIGFNE ${S.f} → ${c.nom} : ${nNew} élèves ajoutés, ${nUpd} mis à jour, ${nMoy} moyennes`); save();
+  closeModal(); SIGIMP = null; ST.acl = cid; ST.ecl = cid;
+  openModal('Import terminé', `<p><b>${esc(c.nom)}</b> : ${nNew} élève(s) ajouté(s), ${nUpd} mis à jour, ${nMat} matière(s) ajoutée(s) à la classe, <b>${nMoy}</b> moyennes enregistrées (${esc(perLabel(S.per))}).</p><p class="small muted">Pensez à attribuer les enseignants et vérifier les coefficients dans « Affectations et coefficients », et à compléter le sexe des élèves dans « Élèves ».</p>`,
+    `<button class="btn ghost" onclick="closeModal();go('affs')">Affectations</button><button class="btn" onclick="closeModal();go('bulletins')">Voir les bulletins</button>`);
+  render();
+}
 function donneesSig(eleves, per) {
   // matricule → { code → valeur } à partir des moyennes récupérées
   const out = {};
@@ -1541,7 +1622,7 @@ async function remplirSig(inp) {
     const out = X.write(wb, { bookType: 'xlsx', type: 'array' });
     dl(f.name, out, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     logJ('Création', 'envois', { id: uid(), etabId: etabId() }, `Fichier SIGFNE rempli : ${f.name} (${nEl} élèves, ${nVal} moyennes)`); save();
-    openModal('Fichier SIGFNE rempli', `<p><b>${esc(f.name)}</b> a été complété (${esc(perLabel(per))}) et téléchargé.</p>${idf.code ? `<p class="small">Établissement du fichier : <b>${esc(idf.code)} ${esc(idf.nom || '')}</b>${idf.niv ? ' · Niveau ' + esc(idf.niv) : ''}</p>` : ''}<ul class="small" style="line-height:1.8"><li><b>${nEl}</b> élève(s) complété(s), <b>${nVal}</b> moyenne(s) écrites.</li>${zeros ? `<li style="color:var(--y)">${zeros} moyenne(s) égale(s) à 0 : la plateforme demandera de confirmer chaque « vrai 0 ».</li>` : ''}${absents.length ? `<li style="color:var(--r)">${absents.length} élève(s) du fichier introuvable(s) dans MOYENPLUS (matricule absent ou différent) : leurs cases restent vides.<br><small>${absents.slice(0, 12).map(esc).join(' · ')}${absents.length > 12 ? '…' : ''}</small></li>` : ''}</ul><p class="small muted">Étape suivante : sur agfne.sigfne.net, « Importer un fichier » → vérifier → « Enregistrer ».</p>`, `<a class="btn" href="https://agfne.sigfne.net/admin/" target="_blank" rel="noopener">Ouvrir SIGFNE</a><button class="btn ghost" onclick="closeModal()">Fermer</button>`);
+    openModal('Fichier SIGFNE rempli', `<p><b>${esc(f.name)}</b> a été complété (${esc(perLabel(per))}) et téléchargé.</p>${idf.code ? `<p class="small">Établissement du fichier : <b>${esc(idf.code)} ${esc(idf.nom || '')}</b>${idf.niv ? ' · Niveau ' + esc(idf.niv) : ''}</p>` : ''}<ul class="small" style="line-height:1.8"><li><b>${nEl}</b> élève(s) complété(s), <b>${nVal}</b> moyenne(s) écrites.</li>${zeros ? `<li style="color:var(--y)">${zeros} moyenne(s) égale(s) à 0 : la plateforme demandera de confirmer chaque « vrai 0 ».</li>` : ''}${absents.length ? `<li style="color:var(--r)">${absents.length} élève(s) du fichier introuvable(s) dans Coach Examen (matricule absent ou différent) : leurs cases restent vides.<br><small>${absents.slice(0, 12).map(esc).join(' · ')}${absents.length > 12 ? '…' : ''}</small></li>` : ''}</ul><p class="small muted">Étape suivante : sur agfne.sigfne.net, « Importer un fichier » → vérifier → « Enregistrer ».</p>`, `<a class="btn" href="https://agfne.sigfne.net/admin/" target="_blank" rel="noopener">Ouvrir SIGFNE</a><button class="btn ghost" onclick="closeModal()">Fermer</button>`);
   } catch (e) { toast('Impossible de lire ce fichier : ' + e.message, 5000); }
 }
 async function genererSig(niv, per) {
@@ -1884,10 +1965,11 @@ function printBulletins(cid, per, only) {
         const fa = parts.find(a => codeSig(matiere(a.matiereId)) === 'FRANCAIS') || parts[0];
         block += ligne('Français (FR)', fa, { m: det.fr, k: det.frCoef, rang: rgFr[e.id], cls: 'frt' });
         const LIB = { FRANCAIS: 'Composition française (CF)', ORTHO: 'Orthographe (OG)', ORAL: 'Expression écrite (EO)' };
-        parts.slice().sort((x, y) => FR_PARTS.indexOf(codeSig(matiere(x.matiereId))) - FR_PARTS.indexOf(codeSig(matiere(y.matiereId)))).forEach(a => { used.add(a.id); block += ligne(LIB[codeSig(matiere(a.matiereId))] || matiere(a.matiereId).nom, a, { nocoef: true, noappr: true, cls: 'sub' }); });
+        const nbP = parts.filter(a => d.mm[a.id][e.id] != null).length; // une seule note de Français (ex. moyenne SIGFNE) : elle reste sur la ligne Français, pas sur la Composition française
+        parts.slice().sort((x, y) => FR_PARTS.indexOf(codeSig(matiere(x.matiereId))) - FR_PARTS.indexOf(codeSig(matiere(y.matiereId)))).forEach(a => { used.add(a.id); block += ligne(LIB[codeSig(matiere(a.matiereId))] || matiere(a.matiereId).nom, a, nbP > 1 ? { nocoef: true, noappr: true, cls: 'sub' } : { m: null, rang: '', nocoef: true, noappr: true, cls: 'sub' }); });
         if (det.fr != null) { gs += det.fr * det.frCoef; gk += det.frCoef; } any = true;
       }
-      affsG.forEach(a => { if (used.has(a.id)) return; used.add(a.id); block += ligne(matiere(a.matiereId).nom, a); const m = d.mm[a.id][e.id]; if (m != null) { gs += m * (+a.coef || 1); gk += +a.coef || 1; } any = true; });
+      affsG.forEach(a => { if (used.has(a.id)) return; used.add(a.id); if (OPTION_SIG.includes(codeSig(matiere(a.matiereId))) && d.mm[a.id][e.id] == null) return; block += ligne(matiere(a.matiereId).nom, a); const m = d.mm[a.id][e.id]; if (m != null) { gs += m * (+a.coef || 1); gk += +a.coef || 1; } any = true; });
       if (gid === 'AUTRES' && !d.affs.some(a => codeSig(matiere(a.matiereId)) === 'CONDUITE')) { block += `<tr><td class="dis">Conduite</td><td class="c b"></td><td class="c">1</td><td class="c"></td><td class="c"></td><td class="c"></td><td class="pr"></td><td></td></tr>`; any = true; }
       if (gid === 'AUTRES') d.affs.forEach(a => { const code = codeSig(matiere(a.matiereId)); if (used.has(a.id) || code === 'BONUS') return; used.add(a.id); block += ligne(matiere(a.matiereId).nom, a); const m = d.mm[a.id][e.id]; if (m != null) { gs += m * (+a.coef || 1); gk += +a.coef || 1; } any = true; });
       if (any) rows += `<tr class="bil"><td class="dis">${glab}</td><td class="c">${gk ? nfDoc(gs / gk) : ''}</td><td class="c">${gk || ''}</td><td class="c">${gk ? nfDoc(gs) : ''}</td><td colspan="4"></td></tr>` + block;
@@ -1905,7 +1987,7 @@ function printBulletins(cid, per, only) {
       <div class="br">RÉPUBLIQUE DE CÔTE D'IVOIRE<br><i>Union – Discipline – Travail</i><br><span class="dots">……………</span><br>Année scolaire <b>${esc(anDoc())}</b></div></div>
      <div class="btitre">BULLETIN ${esc(cf.periodeType === 'Semestre' ? 'SEMESTRIEL' : 'TRIMESTRIEL')} DE NOTES — ${esc(perDoc(per).toUpperCase())}</div>
      <div class="belw"><table class="bel"><tr><td colspan="4" class="nm">${esc(nomDoc(e))}</td></tr>
-      <tr><td><span>Matricule</span>${esc(e.matricule || '')}</td><td><span>Classe</span>${esc(c.nom)}</td><td><span>Effectif</span>${d.els.length}</td><td><span>Sexe</span>${e.sexe === 'F' ? 'Féminin' : 'Masculin'}</td></tr>
+      <tr><td><span>Matricule</span>${esc(e.matricule || '')}</td><td><span>Classe</span>${esc(c.nom)}</td><td><span>Effectif</span>${d.els.length}</td><td><span>Sexe</span>${e.sexe === 'F' ? 'Féminin' : e.sexe === 'M' ? 'Masculin' : ''}</td></tr>
       <tr><td><span>Né(e) le</span>${esc(dn)}</td><td><span>Lieu de naissance</span>${esc(e.lieuNaissance || '')}</td><td><span>Nationalité</span>${esc(e.nationalite || 'IV')}</td><td><span>Redoublant(e)</span>${e.redoublant === 'Red' ? 'Oui' : 'Non'}</td></tr>
       <tr><td><span>Affecté(e)</span>${e.statut === 'AFF' ? 'Oui' : 'Non'}</td><td><span>LV2</span>${esc(e.lv2 === 'ALL' ? 'Allemand' : e.lv2 === 'ESP' ? 'Espagnol' : '—')}</td><td colspan="2"><span>Professeur principal</span>${pp ? esc(nomU(pp)) : ''}</td></tr></table><div class="phb">${e.photo ? `<img src="${e.photo}">` : '<span>PHOTO</span>'}</div></div>
      <table class="bnt">${colsDoc([27, 8, 6, 9, 7, 13, 18], 1)}<thead><tr><th>DISCIPLINES</th><th>Moy.</th><th>Coef.</th><th>Total</th><th>Rang</th><th>Appréciations</th><th>Professeurs</th><th>Signature</th></tr></thead><tbody>${rows}
@@ -1978,8 +2060,8 @@ P.params = () => {
     <label>Déconnexion automatique après inactivité (minutes)<input id="p_ina" type="number" min="2" value="${c.inactivite}"></label>
    </div></div></div>
    <div class="sticky-save"><button class="btn gr" onclick="saveParams()"><i class=ic-save></i> Enregistrer les paramètres</button></div>
-   <div class="card" style="margin-top:12px"><h3>Abonnement MOYENPLUS</h3>${(() => { const e = etab(); const p = (e.paiements || []).slice(-1)[0]; return `<p class="small">Formule : <b>${esc(e.formule === 'Annuelle' ? 'Annuelle – ' + fmtF(TARIF_ANNUEL) + ' / an' : e.formule || '—')}</b>${e.finAbonnement ? ` · actif jusqu’au <b>${fmtDs(e.finAbonnement)}</b>` : ''}${p ? `<br>Dernier paiement : ${fmtF(p.montant)} le ${fmtDs(p.date)} (${esc(p.mode)})` : ''}</p><p class="small muted">Renouvellement : Coach Examen CI – Service Informatique · TCHEA MARES · 07 48 88 46 37 (appel et WhatsApp). L’abonnement est validé par l’administration de MOYENPLUS dès réception du paiement.</p>`; })()}</div>
-   <div class="card" style="margin-top:12px"><h3>Sauvegarde des données</h3><p class="small muted">Téléchargez une copie complète des données de l’établissement (format JSON). Le serveur effectue aussi ses propres sauvegardes.</p><button class="btn ghost" onclick="backupEtab()"><i class=ic-download></i> Télécharger la sauvegarde</button>${window.mpDesktop ? ` <button class="btn ghost" onclick="mpDesktop.openDataDir()">Ouvrir le dossier des données</button><p class="small muted" style="margin-top:10px">Les données sont dans Documents\\MOYENPLUS. Une copie automatique est faite chaque jour dans le sous-dossier Sauvegardes (30 derniers jours). Copiez régulièrement ce dossier sur une clé USB.</p>` : ''}</div>`;
+   <div class="card" style="margin-top:12px"><h3>Abonnement Coach Examen</h3>${(() => { const e = etab(); const p = (e.paiements || []).slice(-1)[0]; return `<p class="small">Formule : <b>${esc(e.formule === 'Annuelle' ? 'Annuelle – ' + fmtF(TARIF_ANNUEL) + ' / an' : e.formule || '—')}</b>${e.finAbonnement ? ` · actif jusqu’au <b>${fmtDs(e.finAbonnement)}</b>` : ''}${p ? `<br>Dernier paiement : ${fmtF(p.montant)} le ${fmtDs(p.date)} (${esc(p.mode)})` : ''}</p><p class="small muted">Renouvellement : Coach Examen CI – Service Informatique · TCHEA MARES · 07 48 88 46 37 (appel et WhatsApp). L’abonnement est validé par l’administration de Coach Examen dès réception du paiement.</p>`; })()}</div>
+   <div class="card" style="margin-top:12px"><h3>Sauvegarde des données</h3><p class="small muted">Téléchargez une copie complète des données de l’établissement (format JSON). Le serveur effectue aussi ses propres sauvegardes.</p><button class="btn ghost" onclick="backupEtab()"><i class=ic-download></i> Télécharger la sauvegarde</button>${window.mpDesktop ? ` <button class="btn ghost" onclick="mpDesktop.openDataDir()">Ouvrir le dossier des données</button><p class="small muted" style="margin-top:10px">Les données sont dans Documents\\Coach Examen. Une copie automatique est faite chaque jour dans le sous-dossier Sauvegardes (30 derniers jours). Copiez régulièrement ce dossier sur une clé USB.</p>` : ''}</div>`;
 };
 function setLogo(inp) {
   const f = inp.files[0]; if (!f) return; const r = new FileReader();
@@ -1992,7 +2074,7 @@ function saveParams() {
   put('etabs', { id: etabId(), ministere: v('min'), adresse: v('adr'), statut: v('stat'), codeEtab: v('code'), nomOfficiel: v('nomoff').toUpperCase(), nom: v('nom'), ville: v('ville'), drena: v('drena'), tel: v('tel'), annee: v('annee'), periodeType: v('pt'), nbPeriodes: np, periode: Math.min(np, +v('per') || 1), calcul: v('calc'), poids: { interro: +v('wi') || 1, devoir: +v('wd') || 1, compo: +v('wc') || 1 }, inactivite: Math.max(2, +v('ina') || 15) }, 'Paramètres de l’établissement modifiés');
   ST.per = null; toast('Paramètres enregistrés'); render();
 }
-function backupEtab() { const id = etabId(); const out = { app: 'MOYENPLUS', version: APP_VERSION, date: new Date().toISOString(), etabId: id, data: {} }; COLS.forEach(c => out.data[c] = DB[c].filter(r => c === 'etabs' ? r.id === id : r.etabId === id).map(r => { const x = { ...r }; delete x.pwd; return x; })); dl(fname('Sauvegarde MOYENPLUS ' + (etab().nom || '') + ' ' + today()) + '.json', JSON.stringify(out, null, 1), 'application/json'); }
+function backupEtab() { const id = etabId(); const out = { app: 'MOYENPLUS', version: APP_VERSION, date: new Date().toISOString(), etabId: id, data: {} }; COLS.forEach(c => out.data[c] = DB[c].filter(r => c === 'etabs' ? r.id === id : r.etabId === id).map(r => { const x = { ...r }; delete x.pwd; return x; })); dl(fname('Sauvegarde Coach Examen ' + (etab().nom || '') + ' ' + today()) + '.json', JSON.stringify(out, null, 1), 'application/json'); }
 
 /* =========================================================
    SUPER ADMIN
@@ -2042,7 +2124,7 @@ P.paiements = () => {
   const an = String(new Date().getFullYear()); const tot = l.filter(p => String(p.date).startsWith(an)).reduce((n, p) => n + p.montant, 0);
   ST._pay = l;
   return `<div class="grid g2 g4" style="margin-bottom:12px"><div class="card stat"><span class="v">${fmtF(tot)}</span><span class="l">Encaissé en ${an}</span></div><div class="card stat"><span class="v">${l.length}</span><span class="l">Paiements enregistrés</span></div><div class="card stat"><span class="v">${fmtF(TARIF_ANNUEL)}</span><span class="l">Tarif annuel par établissement</span></div></div>
-   <div class="bar-tools"><span class="sp"></span><button class="btn ghost sm" onclick="exportXLS('Paiements MOYENPLUS',[{name:'Paiements',rows:[['Date','Établissement','Montant','Moyen','Référence','Période','Validé par'],...ST._pay.map(p=>[fmtDs(p.date),p.e.nom,p.montant,p.mode,p.ref||'',fmtDs(p.debut)+' → '+fmtDs(p.fin),p.validePar||''])]}])"><i class=ic-xls></i> Excel</button></div>` +
+   <div class="bar-tools"><span class="sp"></span><button class="btn ghost sm" onclick="exportXLS('Paiements Coach Examen',[{name:'Paiements',rows:[['Date','Établissement','Montant','Moyen','Référence','Période','Validé par'],...ST._pay.map(p=>[fmtDs(p.date),p.e.nom,p.montant,p.mode,p.ref||'',fmtDs(p.debut)+' → '+fmtDs(p.fin),p.validePar||''])]}])"><i class=ic-xls></i> Excel</button></div>` +
     tbl(['Date', 'Établissement', ['Montant', 'n'], 'Moyen', 'Référence', 'Période couverte', 'Validé par'], l.map(p => `<tr><td>${fmtDs(p.date)}</td><td><b>${esc(p.e.nom)}</b></td><td class="n">${fmtF(p.montant)}</td><td>${esc(p.mode)}</td><td class="small">${esc(p.ref || '')}</td><td class="small">${fmtDs(p.debut)} → ${fmtDs(p.fin)}</td><td class="small">${esc(p.validePar || '')}</td></tr>`));
 };
 function toggleEtab(id) { const e = get('etabs', id); confirmBox(`${e.actif === false ? 'Réactiver' : 'Suspendre'} « ${esc(e.nom)} » ?${e.actif === false ? '' : ' Ses utilisateurs ne pourront plus se connecter.'}`, () => { put('etabs', { id, actif: e.actif === false }, (e.actif === false ? 'Établissement réactivé : ' : 'Établissement suspendu : ') + e.nom); render(); }, e.actif === false ? 'Réactiver' : 'Suspendre', e.actif !== false); }
@@ -2055,7 +2137,7 @@ P.splat = () => `<div class="card"><h3>Plateforme</h3><p class="small">Mode : <b
   <div class="btns"><button class="btn ghost" onclick="backupAll()"><i class=ic-download></i> Sauvegarde complète (JSON)</button>${CFG.mode === 'demo' ? `<button class="btn ghost" onclick="document.getElementById('rest').click()"><i class=ic-upload></i> Restaurer une sauvegarde</button><input type="file" id="rest" accept=".json" style="display:none" onchange="restoreAll(this)">` : ''}</div>
   ${CFG.mode === 'server' ? '<p class="small muted" style="margin-top:10px">Sur le serveur, une sauvegarde complète est aussi disponible à l’adresse /api/backup (compte super administrateur).</p>' : ''}</div>
   <div class="card" style="margin-top:12px"><h3>Licences</h3><p class="small muted">Chaque établissement a une formule et une date de fin d’abonnement. À expiration ou en cas de suspension, ses administrateurs et enseignants ne peuvent plus se connecter ; leurs données sont conservées.</p></div>`;
-function backupAll() { const out = { app: 'MOYENPLUS', version: APP_VERSION, date: new Date().toISOString(), data: {} }; COLS.forEach(c => out.data[c] = DB[c]); dl('Sauvegarde_MOYENPLUS_complete_' + today() + '.json', JSON.stringify(out), 'application/json'); }
+function backupAll() { const out = { app: 'MOYENPLUS', version: APP_VERSION, date: new Date().toISOString(), data: {} }; COLS.forEach(c => out.data[c] = DB[c]); dl('Sauvegarde_Coach Examen_complete_' + today() + '.json', JSON.stringify(out), 'application/json'); }
 function restoreAll(inp) { const f = inp.files[0]; if (!f) return; f.text().then(t => { const j = JSON.parse(t); if (!j.data) throw new Error('fichier invalide'); confirmBox('Remplacer toutes les données de cet appareil par cette sauvegarde ?', () => { COLS.forEach(c => DB[c] = j.data[c] || []); save(); toast('Sauvegarde restaurée'); render(); }, 'Restaurer', true); }).catch(e => toast('Erreur : ' + e.message)); }
 
 /* =========================================================
@@ -2071,27 +2153,27 @@ function licPill() {
 }
 P.licence = () => {
   const L = CFG.licence || {};
-  const msg = encodeURIComponent(`Bonjour, je souhaite activer MOYENPLUS.\nÉtablissement : ${etab().nom || ''}\nRéférence : ${L.ref || ''}`);
+  const msg = encodeURIComponent(`Bonjour, je souhaite activer Coach Examen.\nÉtablissement : ${etab().nom || ''}\nRéférence : ${L.ref || ''}`);
   const st = L.state === 'active' ? `<span class="pill gr">Active</span> jusqu’au <b>${fmtDs(L.until)}</b> (${L.daysLeft} jours)` : L.state === 'essai' ? `<span class="pill or">Période d’essai</span> — <b>${L.daysLeft} jour(s)</b> restant(s), jusqu’au ${fmtDs(L.until)}` : `<span class="pill rd">${L.state === 'horloge' ? 'Date de l’ordinateur incorrecte' : 'Expirée'}</span>`;
   return `${licBlocked() ? `<div class="notif warn" style="margin-bottom:12px"><i class=ic-alert></i><div><b>${esc(L.message || 'Licence expirée')}</b><small>Les enseignants ne peuvent plus se connecter et les données ne peuvent plus être modifiées. Elles sont conservées : saisissez un code d’activation pour continuer.</small></div></div>` : ''}
    <div class="grid gcol2"><div class="card"><h3>État de la licence</h3><p>${st}</p>
      <p class="small muted" style="margin-bottom:4px">Référence de cet ordinateur (à communiquer pour obtenir un code)</p><div class="code">${esc(L.ref || '–')}</div>
      <div class="btns" style="margin-top:12px"><button class="btn ghost sm" onclick="copyTxt('${esc(L.ref || '')}')">Copier la référence</button><a class="btn gr sm" href="https://wa.me/2250748884637?text=${msg}" target="_blank" rel="noopener">Demander un code sur WhatsApp</a></div>
      <p class="small muted" style="margin-top:12px">Assistance : <b>TCHEA MARES</b> — 07 48 88 46 37 (appel et WhatsApp)<br>Coach Examen CI – Service Informatique</p></div>
-    <div class="card"><h3>Activer MOYENPLUS</h3><label>Code d’activation<input id="lic_code" class="code" placeholder="12-XXXX-XXXXXXXX" style="text-transform:uppercase"></label><button class="btn block" onclick="activer()"><i class=ic-key></i> Activer</button>
+    <div class="card"><h3>Activer Coach Examen</h3><label>Code d’activation<input id="lic_code" class="code" placeholder="12-XXXX-XXXXXXXX" style="text-transform:uppercase"></label><button class="btn block" onclick="activer()"><i class=ic-key></i> Activer</button>
      <p class="small muted" style="margin-top:12px">Le code est valable pour cet ordinateur uniquement. Une nouvelle activation s’ajoute à la durée restante.</p></div></div>`;
 };
 function copyTxt(t) { try { navigator.clipboard.writeText(t).then(() => toast('Copié')); } catch (e) { toast(t); } }
 async function activer() {
   const code = $('#lic_code').value.trim(); if (!code) return toast('Saisissez le code reçu');
-  try { const r = await api('/api/licence', { code }); CFG.licence = r.licence; save(); toast(`MOYENPLUS activé pour ${r.months} mois`, 4000); ST.page = 'adash'; render(); }
+  try { const r = await api('/api/licence', { code }); CFG.licence = r.licence; save(); toast(`Coach Examen activé pour ${r.months} mois`, 4000); ST.page = 'adash'; render(); }
   catch (e) { toast(e.message, 4500); }
 }
 P.reseau = () => {
   if (!ST.net) { api('/api/netinfo').then(r => { ST.net = r; render(); }).catch(e => { ST.net = { addresses: [], err: e.message }; render(); }); return '<div class="card">Recherche des adresses réseau…</div>'; }
   const n = ST.net; ST.net = null;
   return `<div class="card" style="margin-bottom:12px"><h3>Connecter les téléphones des enseignants</h3>
-   <ol class="small" style="line-height:1.9;margin:0;padding-left:18px"><li>Le téléphone doit être connecté au <b>même Wi-Fi</b> que cet ordinateur (pas besoin d’Internet).</li><li>Scannez le code ci-dessous avec l’appareil photo, ou tapez l’adresse dans Chrome.</li><li>L’enseignant se connecte avec son identifiant, puis Chrome ⋮ → <b>« Ajouter à l’écran d’accueil »</b> pour avoir l’icône MOYENPLUS.</li><li>Laissez MOYENPLUS ouvert sur cet ordinateur pendant les heures de cours : c’est lui qui reçoit les saisies.</li></ol></div>
+   <ol class="small" style="line-height:1.9;margin:0;padding-left:18px"><li>Le téléphone doit être connecté au <b>même Wi-Fi</b> que cet ordinateur (pas besoin d’Internet).</li><li>Scannez le code ci-dessous avec l’appareil photo, ou tapez l’adresse dans Chrome.</li><li>L’enseignant se connecte avec son identifiant, puis Chrome ⋮ → <b>« Ajouter à l’écran d’accueil »</b> pour avoir l’icône Coach Examen.</li><li>Laissez Coach Examen ouvert sur cet ordinateur pendant les heures de cours : c’est lui qui reçoit les saisies.</li></ol></div>
    ${n.addresses.length ? `<div class="qrs">${n.addresses.map(a => `<div class="q">${a.qr ? `<img src="${a.qr}" alt="">` : ''}<div class="code" style="font-size:16px">${esc(a.url)}</div><div class="small muted">${esc(a.name)}</div></div>`).join('')}</div>` : `<div class="notif warn"><i class=ic-alert></i><div><b>Aucun réseau détecté</b><small>Connectez cet ordinateur au Wi-Fi ou au routeur de l’établissement, puis revenez sur cette page.${n.err ? ' (' + esc(n.err) + ')' : ''}</small></div></div>`}
    <div class="card" style="margin-top:12px"><h3>Autres ordinateurs de l’établissement</h3><p class="small muted">Le secrétariat ou la censure peuvent aussi travailler depuis un autre ordinateur du même réseau : ouvrir l’adresse ci-dessus dans Google Chrome ou Edge. Au premier lancement, si Windows demande l’autorisation du pare-feu, cliquez sur « Autoriser l’accès ».</p><button class="btn ghost sm" onclick="render()"><i class=ic-refresh></i> Actualiser</button></div>`;
 };
@@ -2157,7 +2239,7 @@ async function seedDemo() {
   // cahier de textes PC (séances passées, sauf la dernière pour déclencher un rappel)
   const apsPc = D.appels.slice(0, -2);
   apsPc.slice(-9).forEach((p, i) => { const l = D.lecons.filter(x => x.affId === p.affId); const le = l[Math.min(l.length - 1, i % 6)]; R('cahier', { etabId: eid, affId: p.affId, classeId: p.classeId, date: p.date, hd: p.hd, hf: p.hf, chapitre: le.chapitre, lecon: le.titre, contenu: 'Rappels du cours précédent.\nIntroduction et activité de découverte.\nDéfinitions et propriétés essentielles, schémas au tableau.', exercices: 'Exercices d’application n°' + (1 + i % 4) + ' et ' + (2 + i % 4) + ' du manuel.', travail: 'Apprendre le cours et faire les exercices ' + (5 + i % 3) + ' et ' + (6 + i % 3) + '.', obs: '', visa: i < 4 ? { by: nomU(adm), at: t, remarque: '' } : null }); });
-  R('notifs', { etabId: eid, to: 'profs', titre: 'Bienvenue sur MOYENPLUS', msg: 'Les registres papier sont remplacés par MOYENPLUS pour cette année. Pensez à faire l’appel à chaque cours et à remplir votre cahier de textes.', kind: 'info', at: t, auteur: nomU(adm) });
+  R('notifs', { etabId: eid, to: 'profs', titre: 'Bienvenue sur Coach Examen', msg: 'Les registres papier sont remplacés par Coach Examen pour cette année. Pensez à faire l’appel à chaque cours et à remplir votre cahier de textes.', kind: 'info', at: t, auteur: nomU(adm) });
   R('notifs', { etabId: eid, to: 'profs', titre: 'Saisie des notes du 1er trimestre', msg: 'Les notes de composition doivent être saisies avant le conseil de classe.', kind: 'info', at: t + 3600e3, auteur: nomU(adm) });
   D.eleves.forEach((e, i) => { e.nationalite = rnd() < 0.9 ? 'IV' : 'BF'; e.redoublant = rnd() < 0.12 ? 'Red' : 'NRed'; e.statut = rnd() < 0.35 ? 'AFF' : 'NAFF'; const c = D.classes.find(x => x.id === e.classeId); e.lv2 = c && ['4ème', '3ème', '2nde', '1ère', 'Tle'].includes(c.niveau) ? (rnd() < 0.6 ? 'ESP' : 'ALL') : ''; });
   DB = D; PEND = {}; CFG.mode = 'demo';
