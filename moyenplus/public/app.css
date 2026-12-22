@@ -562,3 +562,10 @@ img.logo{background:none;padding:0;border-radius:8px}
 .pweye i{width:18px!important;height:18px!important}
 label .pwwrap{margin-top:3px}
 .pwwrap input{margin-top:0!important}
+.ic-lock{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E")}
+.ic-unlock{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='14' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 7.5-2'/%3E%3C/svg%3E")}
+.pergrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.peritem{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--b);border-left:4px solid #b8c2cc;border-radius:5px;padding:9px 10px;background:#fafbfc}
+.peritem.on{border-left-color:var(--g);background:var(--gl)}
+.peritem b{display:block}.peritem small{display:block;color:var(--m);font-size:11.5px}
+.peritem.on small{color:#1f6b3a}
