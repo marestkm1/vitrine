@@ -2275,3 +2275,19 @@ async function boot() {
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !/claude|anthropic|claudeusercontent/.test(location.host)) { try { navigator.serviceWorker.register('sw.js').catch(() => { }); } catch (e) { } }
 }
 boot();
+
+/* Bouton « œil » sur toutes les cases de mot de passe (afficher / masquer) */
+function oeilMdp(root) {
+  (root || document).querySelectorAll('input[type=password]:not([data-oeil])').forEach(inp => {
+    inp.setAttribute('data-oeil', '1');
+    const w = document.createElement('span'); w.className = 'pwwrap';
+    inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pweye'; b.tabIndex = -1;
+    b.title = 'Afficher le mot de passe'; b.setAttribute('aria-label', 'Afficher le mot de passe'); b.innerHTML = '<i class=ic-eye></i>';
+    b.onmousedown = e => e.preventDefault();
+    b.onclick = () => { const vis = inp.type === 'password'; inp.type = vis ? 'text' : 'password'; b.classList.toggle('on', vis); b.innerHTML = vis ? '<i class=ic-eyeoff></i>' : '<i class=ic-eye></i>'; b.title = vis ? 'Masquer le mot de passe' : 'Afficher le mot de passe'; b.setAttribute('aria-label', b.title); inp.focus(); };
+    w.appendChild(b);
+  });
+}
+if (typeof MutationObserver !== 'undefined') new MutationObserver(() => oeilMdp()).observe(document.documentElement, { childList: true, subtree: true });
+document.addEventListener('DOMContentLoaded', () => oeilMdp());
