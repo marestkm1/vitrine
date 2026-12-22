@@ -1,5 +1,5 @@
 /* =========================================================
-   MOYENPLUS — Serveur intégré au logiciel (réseau local de l'établissement)
+   Coach Examen (ex-MOYENPLUS) — Serveur intégré au logiciel (réseau local de l'établissement)
    Utilisable aussi seul :  node src/server.js
    - Sert l'application (dossier public/)
    - Authentification, rôles et permissions
@@ -72,8 +72,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 const clean = u => { if (!u) return u; const x = { ...u }; delete x.pwdServer; delete x.pwd; return x; };
 function etabBloque(eid) {
   const e = store.get('etabs', eid); if (!e || e.deleted) return 'Établissement introuvable.';
-  if (e.actif === false) return 'Votre établissement est suspendu. Contactez MOYENPLUS.';
-  if (e.finAbonnement && e.finAbonnement < today()) return 'L’abonnement de votre établissement a expiré. Contactez MOYENPLUS pour le renouveler.';
+  if (e.actif === false) return 'Votre établissement est suspendu. Contactez Coach Examen.';
+  if (e.finAbonnement && e.finAbonnement < today()) return 'L’abonnement de votre établissement a expiré. Contactez Coach Examen pour le renouveler.';
   return null;
 }
 const lic = () => OPTS.licence;
@@ -267,7 +267,7 @@ async function start(opts = {}) {
 module.exports = { start };
 if (require.main === module) {
   start({ port: process.env.PORT || 3210, dataFile: process.env.DATA_FILE, databaseUrl: process.env.DATABASE_URL, secret: process.env.SECRET, desktop: !!process.env.DESKTOP }).then(r => {
-    console.log('MOYENPLUS en ligne sur le port ' + r.port);
+    console.log('Coach Examen en ligne sur le port ' + r.port);
     const stop = () => { try { r.flush(); } catch (e) { } process.exit(0); };
     process.on('SIGTERM', stop); process.on('SIGINT', stop);
   });
