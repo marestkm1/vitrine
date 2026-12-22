@@ -101,6 +101,26 @@ const affsClasse = cid => all('affs').filter(a => a.classeId === cid).sort((x, y
 function myAffs() { const u = me(); return all('affs').filter(a => a.profId === u.id).sort((x, y) => sortCl(classe(x.classeId), classe(y.classeId)) || String(matiere(x.matiereId).nom).localeCompare(matiere(y.matiereId).nom)); }
 const perLabel = p => conf().periodeType + ' ' + p;
 const perOpts = () => Array.from({ length: +conf().nbPeriodes || 3 }, (_, i) => [i + 1, perLabel(i + 1)]);
+/* Trimestres ouverts par l'administration : les professeurs ne saisissent et ne mettent en ligne que dans ces périodes */
+const perOuverte = p => (etab().periodesOuvertes || []).map(Number).includes(+p);
+const perFermeMsg = p => `Le ${perLabel(p).toLowerCase()} n’est pas encore ouvert par l’administration de l’établissement : la saisie et la mise en ligne des moyennes sont impossibles pour l’instant.`;
+function verifPer(p) { if (role() === 'prof' && !perOuverte(p)) { toast(perFermeMsg(p), 5000); return false; } return true; }
+function cartePeriodes() {
+  const n = +conf().nbPeriodes || 3; const e = etab(); const h = e.periodesHist || {};
+  return `<div class="card perbox" style="margin-bottom:12px"><h3>Ouverture des ${conf().periodeType.toLowerCase()}s <small class="muted" style="font-weight:400">— les professeurs ne peuvent saisir et mettre en ligne leurs moyennes que pour un ${conf().periodeType.toLowerCase()} ouvert</small></h3>
+   <div class="pergrid">${Array.from({ length: n }, (_, i) => i + 1).map(p => { const o = perOuverte(p); const x = h[p]; return `<div class="peritem ${o ? 'on' : ''}"><div><b>${esc(perLabel(p))}</b><small>${o ? 'Ouvert' : 'Fermé'}${x ? ' · ' + (o ? 'ouvert' : 'fermé') + ' le ' + fmtDs(isoD(new Date(x.le))) + ' par ' + esc(x.par) : ''}</small></div><button class="btn ${o ? 'ghost' : 'gr'} sm" onclick="basculerPeriode(${p})">${o ? '<i class=ic-lock></i> Fermer' : '<i class=ic-unlock></i> Ouvrir'}</button></div>`; }).join('')}</div></div>`;
+}
+function basculerPeriode(p) {
+  const e = etab(); const o = perOuverte(p); const lab = perLabel(p);
+  const go_ = () => {
+    const ouv = new Set((e.periodesOuvertes || []).map(Number)); o ? ouv.delete(+p) : ouv.add(+p);
+    put('etabs', { id: e.id, periodesOuvertes: [...ouv].sort(), periodesHist: { ...(e.periodesHist || {}), [p]: { le: Date.now(), par: nomU(me()), ouvert: !o } } }, `${lab} ${o ? 'fermé' : 'ouvert'} pour la saisie des moyennes`);
+    notify('profs', o ? `${lab} fermé` : `${lab} ouvert`, o ? `La saisie et la mise en ligne des moyennes du ${lab.toLowerCase()} sont fermées par l’administration.` : `Vous pouvez saisir et mettre en ligne vos moyennes du ${lab.toLowerCase()}.`, 'info');
+    toast(`${lab} ${o ? 'fermé' : 'ouvert'} — les professeurs ont été prévenus`, 3500); render();
+  };
+  if (o) confirmBox(`Fermer le <b>${esc(lab)}</b> ?<br><br>Les professeurs ne pourront plus saisir, modifier ni mettre en ligne de moyennes pour ce ${conf().periodeType.toLowerCase()}. Les moyennes déjà récupérées ne changent pas.`, go_, 'Fermer');
+  else go_();
+}
 
 /* ---------- Calculs ---------- */
 function noteVal(ev, eid) {
@@ -520,7 +540,7 @@ const P = {}, AFTER = {};
    ========================================================= */
 function selAff(affs) { let a = affs.find(x => x.id === ST.aff); if (!a) { a = affs[0]; ST.aff = a && a.id; } return a; }
 const affChips = (affs, a, fn = 'setS(\'aff\',') => `<div class="chips">${affs.map(x => `<button class="chip ${x.id === a.id ? 'on' : ''}" onclick="${fn}'${x.id}')">${esc(affLabel(x))}</button>`).join('')}</div>`;
-const perSel = per => `<select onchange="setS('per',+this.value)">${selOpts(perOpts(), per)}</select>`;
+const perSel = per => `<select onchange="setS('per',+this.value)">${selOpts(perOpts().map(([v, l]) => [v, l + (perOuverte(v) ? '' : ' (fermé)')]), per)}</select>`;
 function curPer() { return ST.per || conf().periode || 1; }
 function myNotifs() { const u = me(); return E('notifs').filter(n => n.to === 'profs' || n.to === u.id).sort((a, b) => b.at - a.at); }
 function rappels() {
@@ -566,12 +586,13 @@ P.notes = () => {
   const a = selAff(affs), per = curPer(), tab = ST.ntab || 'evals';
   const evs = evalsOf(a.id, per).reverse();
   const els = elevesDe(a.classeId);
-  let html = affChips(affs, a) + `<div class="bar-tools">${perSel(per)}<span class="sp"></span><button class="btn gr" onclick="saisirMoyennes()"><i class=ic-edit></i> Saisir les moyennes</button><button class="btn or" onclick="newEval()"><i class=ic-plus></i> Nouvelle évaluation</button></div>
-   ${carteEnvoi(a, per)}
+  const ouvert = perOuverte(per);
+  let html = affChips(affs, a) + `<div class="bar-tools">${perSel(per)}<span class="sp"></span>${ouvert ? `<button class="btn gr" onclick="saisirMoyennes()"><i class=ic-edit></i> Saisir les moyennes</button><button class="btn or" onclick="newEval()"><i class=ic-plus></i> Nouvelle évaluation</button>` : ''}</div>
+   ${ouvert ? carteEnvoi(a, per) : `<div class="notif warn" style="margin-bottom:12px"><i class=ic-lock></i><div><b>${esc(perLabel(per))} fermé</b><small>${esc(perFermeMsg(per))} Vous serez prévenu dès son ouverture.</small></div></div>`}
    <div class="tabs"><a class="${tab === 'evals' ? 'on' : ''}" onclick="setS('ntab','evals')">Évaluations (${evs.length})</a><a class="${tab === 'moy' ? 'on' : ''}" onclick="setS('ntab','moy')">Moyennes et statistiques</a></div>`;
   if (tab === 'evals') {
     html += evs.length ? evs.map(e => { const vals = els.map(x => noteVal(e, x.id)).filter(v => v != null); return `<div class="entry" style="cursor:pointer" onclick="saisie('${e.id}')"><div class="hd"><div><b>${esc(e.titre || TYPES[e.type])}</b><br><small class="muted">${fmtD(e.date)} · sur ${e.bareme || 20}</small></div><span class="pill ${e.type === 'moy' ? 'gr' : e.type === 'compo' ? 'or' : e.type === 'devoir' ? 'bl' : ''}">${TYPES[e.type]}</span></div><div class="small muted" style="display:flex;gap:14px;flex-wrap:wrap"><span>Notes saisies : <b>${vals.length}/${els.length}</b></span><span>Moyenne : <b>${fmtN(avg(vals))}</b>/20</span><span>Max : <b>${fmtN(vals.length ? Math.max(...vals) : null)}</b></span><span>Min : <b>${fmtN(vals.length ? Math.min(...vals) : null)}</b></span></div></div>`; }).join('')
-      : empty('Aucune évaluation pour ce ' + conf().periodeType.toLowerCase() + '.', '<i class=ic-notes></i> ', `<button class="btn or" onclick="newEval()">Créer une évaluation</button>`);
+      : empty('Aucune évaluation pour ce ' + conf().periodeType.toLowerCase() + '.', '<i class=ic-notes></i> ', ouvert ? `<button class="btn or" onclick="newEval()">Créer une évaluation</button>` : '');
   } else {
     const rows = els.map(x => ({ x, v: moyMat(a.id, x.id, per) }));
     const rg = rangs(rows.map(r => ({ id: r.x.id, v: r.v })));
@@ -609,13 +630,14 @@ function xlsRegNotes(affId, per) {
   exportXLS('Notes ' + affLabel(a) + ' ' + perLabel(per), [{ name: 'Notes', rows: [['N°', 'Matricule', 'Nom et prénoms', ...evs.map(e => TYPES[e.type] + ' ' + fmtDs(e.date) + ' /' + (e.bareme || 20)), 'Moyenne', 'Rang', 'Appréciation'], ...rows.map((r, i) => [i + 1, r.x.matricule || '', nomE(r.x), ...r.notes.map(n => n === '' ? '' : +String(n).replace(',', '.')), r.m == null ? '' : +r.m.toFixed(2), rg[r.x.id] || '', appr(r.m)])] }]);
 }
 function newEval() {
-  const a = get('affs', ST.aff);
+  const a = get('affs', ST.aff); if (!verifPer(curPer())) return;
   formModal('Nouvelle évaluation — ' + affLabel(a), [
     { k: 'type', label: 'Type d’évaluation', type: 'select', opts: Object.entries(TYPES).filter(t => t[0] !== 'moy') },
     { k: 'titre', label: 'Intitulé', ph: 'Ex. : Interrogation n°2 – Les alcools' },
     { row: [{ k: 'date', label: 'Date', type: 'date', def: today(), req: true }, { k: 'bareme', label: 'Noté sur', type: 'number', def: 20 }] },
-    { k: 'periode', label: 'Période', type: 'select', opts: perOpts(), def: curPer() }
+    { k: 'periode', label: 'Période', type: 'select', opts: perOpts().filter(([v]) => perOuverte(v)), def: curPer() }
   ], {}, o => {
+    if (!verifPer(o.periode)) return false;
     if (!(o.bareme > 0)) o.bareme = 20;
     const e = put('evals', { etabId: a.etabId, affId: a.id, type: o.type, titre: o.titre || TYPES[o.type], date: o.date, bareme: o.bareme, periode: +o.periode, notes: {} }, 'Évaluation « ' + (o.titre || TYPES[o.type]) + ' » — ' + affLabel(a));
     closeModal(); saisie(e.id); return false;
@@ -624,7 +646,7 @@ function newEval() {
 function editEval(id) { ST.evalId = id; go('evalEdit', true); }
 /* ----- Saisie élève par élève : Valider → élève suivant ----- */
 function saisirMoyennes() {
-  const a = get('affs', ST.aff), per = curPer();
+  const a = get('affs', ST.aff), per = curPer(); if (!verifPer(per)) return;
   let e = all('evals').find(x => x.affId === a.id && x.type === 'moy' && +x.periode === +per);
   if (!e) e = put('evals', { etabId: a.etabId, affId: a.id, type: 'moy', titre: 'Moyennes du ' + perLabel(per).toLowerCase(), date: today(), bareme: 20, periode: per, notes: {} }, 'Saisie des moyennes — ' + affLabel(a) + ' — ' + perLabel(per));
   saisie(e.id);
@@ -639,7 +661,7 @@ P.saisie = () => {
   const e = get('evals', ST.evalId); if (!e) return empty('Évaluation introuvable');
   const a = get('affs', e.affId), els = elevesDe(a.classeId); const n = els.length;
   if (!n) return empty('Aucun élève dans cette classe.');
-  const mine = a.profId === me().id;
+  const mine = a.profId === me().id && perOuverte(e.periode);
   const i = ST.si = Math.min(Math.max(0, ST.si || 0), n);
   const done = els.filter(x => e.notes[x.id] != null && e.notes[x.id] !== '').length;
   const fini = i >= n;
@@ -653,7 +675,7 @@ P.saisie = () => {
     <div class="sname">${esc(x.nom)} <span>${esc(x.prenoms || '')}</span></div>
     <div class="sinput"><input id="sv" inputmode="decimal" autocomplete="off" value="${cur == null ? '' : esc(String(cur).replace('.', ','))}" ${mine ? '' : 'disabled'} placeholder="" onkeydown="if(event.key==='Enter'){event.preventDefault();sValider()}else if(event.key==='ArrowUp'){event.preventDefault();sGo(-1)}else if(event.key==='ArrowDown'){event.preventDefault();sGo(1)}"><span>/ ${e.bareme || 20}</span></div>
     <div id="serr" class="small" style="color:var(--r);min-height:18px"></div>
-    ${mine ? `<button class="btn gr sbig" onclick="sValider()"><i class=ic-check2></i> Valider${i < n - 1 ? ' et passer au suivant' : ''}</button>
+    ${!perOuverte(e.periode) ? `<div class="notif warn" style="text-align:left"><i class=ic-lock></i><div><b>${esc(perLabel(e.periode))} fermé</b><small>${esc(perFermeMsg(e.periode))}</small></div></div>` : ''}${mine ? `<button class="btn gr sbig" onclick="sValider()"><i class=ic-check2></i> Valider${i < n - 1 ? ' et passer au suivant' : ''}</button>
     <div class="snav"><button class="btn ghost" onclick="sGo(-1)" ${i === 0 ? 'disabled' : ''}>← Précédent</button><button class="btn ghost" onclick="sAbsent()">Absent / non noté</button><button class="btn ghost" onclick="sGo(1)">Suivant →</button></div>` : '<p class="muted small">Lecture seule.</p>'}
   </div>` + sGrid(e, els, i);
 };
@@ -662,7 +684,7 @@ function sGrid(e, els, i) {
 }
 AFTER.saisie = () => { const i = $('#sv'); if (i && !i.disabled) { i.focus(); i.select(); } };
 function sSave(strict) {
-  const e = get('evals', ST.evalId); const inp = $('#sv'); if (!e || !inp || inp.disabled) return true;
+  const e = get('evals', ST.evalId); const inp = $('#sv'); if (!e || !inp || inp.disabled) return true; if (!perOuverte(e.periode)) return true;
   const a = get('affs', e.affId); const x = elevesDe(a.classeId)[ST.si]; if (!x) return true;
   const raw = inp.value.trim().replace(',', '.'); const b = +e.bareme || 20;
   const old = e.notes[x.id];
@@ -674,13 +696,13 @@ function sSave(strict) {
 }
 function sValider() { if (!sSave(true)) return; ST.si++; sLog(); render(); }
 function sGo(d) { if (!sSave(false)) { $('#serr').textContent = 'Valeur incorrecte : corrigez-la ou effacez-la.'; return; } ST.si = Math.max(0, ST.si + d); sLog(); render(); }
-function sAbsent() { const e = get('evals', ST.evalId); const x = elevesDe(get('affs', e.affId).classeId)[ST.si]; const notes = { ...e.notes }; delete notes[x.id]; put('evals', { id: e.id, notes }); ST.si++; render(); }
+function sAbsent() { const e = get('evals', ST.evalId); if (!verifPer(e.periode)) return; const x = elevesDe(get('affs', e.affId).classeId)[ST.si]; const notes = { ...e.notes }; delete notes[x.id]; put('evals', { id: e.id, notes }); ST.si++; render(); }
 let sLogT = null;
 function sLog() { clearTimeout(sLogT); const id = ST.evalId; sLogT = setTimeout(() => { const e = get('evals', id); if (e) { logJ('Modification', 'evals', e, (e.type === 'moy' ? 'Moyennes saisies : ' : 'Notes saisies : ') + e.titre + ' — ' + affLabel(get('affs', e.affId))); save(); } }, 4000); }
 P.evalEdit = () => {
   const e = get('evals', ST.evalId); if (!e) return empty('Évaluation introuvable');
   const a = get('affs', e.affId), els = elevesDe(a.classeId);
-  const mine = a.profId === me().id;
+  const mine = a.profId === me().id && perOuverte(e.periode);
   return `<div class="card" style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><b style="font-size:16px">${esc(e.titre)}</b><div class="small muted">${esc(affLabel(a))} · ${fmtD(e.date)} · ${esc(perLabel(e.periode))}</div></div><span class="pill or">${TYPES[e.type]} /${e.bareme || 20}</span></div>
    <div class="small" style="margin-top:8px;display:flex;gap:14px"><span>Saisies : <b id="ecount">–</b></span><span>Moyenne : <b id="eavg">–</b></span></div></div>
    <div class="card">${els.map((x, i) => `<div class="srow"><span class="num">${i + 1}</span><div class="nm"><b>${esc(nomE(x))}</b><small>${esc(x.matricule || '')}</small></div><input class="note" inputmode="decimal" data-id="${x.id}" value="${esc(e.notes && e.notes[x.id] != null ? String(e.notes[x.id]).replace('.', ',') : '')}" ${mine ? '' : 'disabled'} oninput="evalLive()" onkeydown="if(event.key==='Enter'){event.preventDefault();const n=document.querySelectorAll('input.note')[${i + 1}];if(n)n.focus();else saveEval()}"></div>`).join('') || '<p class="muted">Aucun élève dans cette classe.</p>'}
@@ -694,7 +716,7 @@ function evalLive() {
   const c = $('#ecount'), m = $('#eavg'); if (c) c.textContent = vals.length + '/' + document.querySelectorAll('input.note').length; if (m) m.textContent = fmtN(avg(vals)) + '/20';
 }
 function saveEval() {
-  const e = get('evals', ST.evalId); const b = +e.bareme || 20; const notes = {}; let err = 0;
+  const e = get('evals', ST.evalId); if (!verifPer(e.periode)) return; const b = +e.bareme || 20; const notes = {}; let err = 0;
   document.querySelectorAll('input.note').forEach(i => { const s = i.value.trim().replace(',', '.'); if (s === '') return; const v = +s; if (isNaN(v) || v < 0 || v > b) { err++; return; } notes[i.dataset.id] = v; });
   if (err) return toast(err + ' note(s) invalide(s) : elles doivent être comprises entre 0 et ' + b + '.');
   put('evals', { id: e.id, notes }, 'Notes saisies : ' + e.titre + ' — ' + affLabel(get('affs', e.affId)));
@@ -705,7 +727,7 @@ function editEvalInfo() {
   formModal('Modifier l’évaluation', [{ k: 'type', label: 'Type', type: 'select', opts: Object.entries(TYPES) }, { k: 'titre', label: 'Intitulé' }, { row: [{ k: 'date', label: 'Date', type: 'date', req: true }, { k: 'bareme', label: 'Noté sur', type: 'number' }] }, { k: 'periode', label: 'Période', type: 'select', opts: perOpts() }], e,
     o => { put('evals', { id: e.id, type: o.type, titre: o.titre, date: o.date, bareme: o.bareme > 0 ? o.bareme : 20, periode: +o.periode }, 'Évaluation modifiée : ' + o.titre); });
 }
-function delEval() { const e = get('evals', ST.evalId); confirmBox('Supprimer l’évaluation « ' + esc(e.titre) + ' » et toutes ses notes ?', () => { del('evals', e.id, 'Évaluation supprimée : ' + e.titre); toast('Évaluation supprimée'); back(); }, 'Supprimer', true); }
+function delEval() { const e = get('evals', ST.evalId); if (!verifPer(e.periode)) return; confirmBox('Supprimer l’évaluation « ' + esc(e.titre) + ' » et toutes ses notes ?', () => { del('evals', e.id, 'Évaluation supprimée : ' + e.titre); toast('Évaluation supprimée'); back(); }, 'Supprimer', true); }
 
 /* ----- Appel ----- */
 P.appel = () => {
@@ -934,7 +956,8 @@ P.adash = () => {
   const aps = E('appels').filter(p => p.date >= d7);
   const absH = aps.reduce((n, p) => n + Object.values(p.statuts || {}).filter(s => s.s === 'A' || s.s === 'AJ').length * dureeH(p.hd, p.hf), 0);
   const cah7 = E('cahier').filter(c => c.date >= d7).length;
-  return `${bandeauAbo()}<div class="phead"><h2>${esc(etab().nom || 'Mon établissement')}</h2><div>${esc(etab().ville || '')}${etab().ville ? ' · ' : ''}Année scolaire ${esc(conf().annee)} · ${esc(perLabel(per))}</div></div>
+  const perAlerte = !(etab().periodesOuvertes || []).length ? `<div class="notif warn" style="margin-bottom:12px"><i class=ic-lock></i><div><b>Aucun ${conf().periodeType.toLowerCase()} ouvert</b><small>Les professeurs ne peuvent pas encore saisir leurs moyennes. Ouvrez le ${conf().periodeType.toLowerCase()} en cours dans « Réception des moyennes ».</small></div><button class="btn gr sm" onclick="go('anotes')">Ouvrir un ${conf().periodeType.toLowerCase()}</button></div>` : '';
+  return perAlerte + `${bandeauAbo()}<div class="phead"><h2>${esc(etab().nom || 'Mon établissement')}</h2><div>${esc(etab().ville || '')}${etab().ville ? ' · ' : ''}Année scolaire ${esc(conf().annee)} · ${esc(perLabel(per))}</div></div>
   <div class="grid g2 g4"><div class="card stat"><span class="v">${profs.length}</span><span class="l">Enseignants</span></div><div class="card stat"><span class="v">${els}</span><span class="l">Élèves</span></div><div class="card stat"><span class="v">${cls.length}</span><span class="l">Classes</span></div><div class="card stat"><span class="v">${tx.length ? Math.round(avg(tx)) : 0}%</span><span class="l">Exécution moyenne des programmes</span></div>
    <div class="card stat" style="cursor:pointer" onclick="go('anotes')"><span class="v">${evs}</span><span class="l">Mise(s) en ligne de moyennes à traiter</span></div><div class="card stat"><span class="v">${aps.length}</span><span class="l">Appels (7 derniers jours)</span></div><div class="card stat rd"><span class="v">${fmtH(absH)}</span><span class="l">Heures d’absence (7 jours)</span></div><div class="card stat"><span class="v">${cah7}</span><span class="l">Séances au cahier (7 jours)</span></div></div>
   <div class="grid gcol2" style="margin-top:12px">
@@ -1195,7 +1218,7 @@ P.anotes = () => {
   const tab = ST.rtab || 'recevoir'; const per = curPer();
   const env = E('envois').filter(e => +e.periode === +per).sort((a, b) => b.at - a.at);
   const nA = env.filter(e => e.statut === 'envoye').length, nB = env.filter(e => e.statut === 'en_attente').length;
-  let html = `<div class="bar-tools">${perSel(per)}<span class="small muted">Les bulletins utilisent uniquement les moyennes récupérées.</span></div>
+  let html = cartePeriodes() + `<div class="bar-tools">${perSel(per)}<span class="small muted">Les bulletins utilisent uniquement les moyennes récupérées.</span></div>
    <div class="bar-tools">${qBox(tab === 'off' ? 'Rechercher un élève' : 'Rechercher une classe, une matière ou un enseignant')}</div>
    <div class="tabs"><a class="${tab === 'recevoir' ? 'on' : ''}" onclick="setS('rtab','recevoir')">À récupérer (${nA})</a><a class="${tab === 'attente' ? 'on' : ''}" onclick="setS('rtab','attente')">Corrections en attente (${nB})</a><a class="${tab === 'histo' ? 'on' : ''}" onclick="setS('rtab','histo')">Historique</a><a class="${tab === 'off' ? 'on' : ''}" onclick="setS('rtab','off')">Moyennes récupérées</a></div>`;
   const vis = e => { const a = get('affs', e.affId) || {}; return okQ(classe(a.classeId).nom, matiere(a.matiereId).nom, nomU(user(e.profId))); };
@@ -1284,6 +1307,7 @@ function carteEnvoi(a, per) {
 }
 function histEnvois(affId, per) { const l = all('envois').filter(e => e.affId === affId && +e.periode === +per).sort((x, y) => y.at - x.at); openModal('Historique des mises en ligne', `<div class="list">${l.map(e => `<div class="li"><div class="tx"><b>Version ${e.version} — ${fmtDT(e.at)}</b><small>${e.nb}/${e.total} moyennes${e.traitePar ? ' · traité par ' + esc(e.traitePar) + ' le ' + fmtDT(e.traiteLe) : ''}${e.motif ? ' · ' + esc(e.motif) : ''}</small></div>${envLabel(e)}</div>`).join('')}</div>`); }
 function mettreEnLigne(affId, per) {
+  if (!verifPer(per)) return;
   const a = get('affs', affId); const els = elevesDe(a.classeId);
   const data = {}; els.forEach(x => { const m = moyCalc(affId, x.id, per); if (m != null) data[x.id] = Math.round(m * 100) / 100; });
   const nb = Object.keys(data).length;
@@ -2185,7 +2209,7 @@ async function seedDemo() {
   const D = {}; COLS.forEach(c => D[c] = []); const t = Date.now() - 864e5;
   let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
   const R = (c, o) => { o.id = o.id || uid(); o.updatedAt = t; o.createdAt = t; D[c].push(o); return o; };
-  const E1 = R('etabs', { nom: 'Lycée Moderne Les Lauriers', ville: 'Abidjan – Cocody', drena: 'Abidjan 1', tel: '27 22 00 00 00', contact: 'M. KONAN – 07 00 00 00 00', codeEtab: '123456', formule: 'Annuelle', finAbonnement: '2027-09-30', actif: true, paiements: [{ id: uid(), montant: 50000, date: '2026-09-30', mode: 'Wave', ref: 'DEMO-001', debut: '2026-09-30', fin: '2027-09-30', validePar: 'Administrateur Général', valideLe: Date.now() }], ...ETAB_DEF });
+  const E1 = R('etabs', { periodesOuvertes: [1], nom: 'Lycée Moderne Les Lauriers', ville: 'Abidjan – Cocody', drena: 'Abidjan 1', tel: '27 22 00 00 00', contact: 'M. KONAN – 07 00 00 00 00', codeEtab: '123456', formule: 'Annuelle', finAbonnement: '2027-09-30', actif: true, paiements: [{ id: uid(), montant: 50000, date: '2026-09-30', mode: 'Wave', ref: 'DEMO-001', debut: '2026-09-30', fin: '2027-09-30', validePar: 'Administrateur Général', valideLe: Date.now() }], ...ETAB_DEF });
   R('etabs', { nom: 'Collège Saint-Michel', ville: 'Bouaké', drena: 'Bouaké 1', formule: 'Essai', finAbonnement: '2026-12-27', actif: true, ...ETAB_DEF });
   const eid = E1.id;
   R('users', { role: 'super', nom: 'ADMINISTRATEUR', prenoms: 'Général', login: 'superadmin', pwd: await pwHash('superadmin', 'demo123'), actif: true });
