@@ -1,8 +1,9 @@
-/* MOYENPLUS — Logiciel Windows
+/* Coach Examen — Logiciel Windows (gestion pédagogique et scolaire)
    L'interface et les données sont sur l'ordinateur : on travaille sans Internet,
    et tout est envoyé au serveur en ligne dès que la connexion revient. */
 const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
 const path = require('path');
+app.setPath('userData', path.join(app.getPath('appData'), 'MOYENPLUS')); // dossier de données inchangé depuis MOYENPLUS
 const fs = require('fs');
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -11,7 +12,7 @@ let win = null;
 function createWindow() {
   win = new BrowserWindow({
     width: 1320, height: 840, minWidth: 980, minHeight: 640, show: false,
-    title: 'MOYENPLUS', backgroundColor: '#ffffff', icon: path.join(__dirname, 'icon.png'),
+    title: 'Coach Examen', backgroundColor: '#ffffff', icon: path.join(__dirname, 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, spellcheck: false }
   });
   Menu.setApplicationMenu(null);
@@ -26,7 +27,7 @@ function createWindow() {
     e.preventDefault();
     let n = 0; try { n = await win.webContents.executeJavaScript('typeof pendCount==="function"?pendCount():0'); } catch (x) { }
     if (n > 0) {
-      const r = dialog.showMessageBoxSync(win, { type: 'info', buttons: ['Fermer quand même', 'Annuler'], defaultId: 1, cancelId: 1, title: 'MOYENPLUS', message: n + ' saisie(s) pas encore envoyée(s) en ligne', detail: 'Elles restent enregistrées sur cet ordinateur et seront envoyées automatiquement à la prochaine ouverture avec Internet.' });
+      const r = dialog.showMessageBoxSync(win, { type: 'info', buttons: ['Fermer quand même', 'Annuler'], defaultId: 1, cancelId: 1, title: 'Coach Examen', message: n + ' saisie(s) pas encore envoyée(s) en ligne', detail: 'Elles restent enregistrées sur cet ordinateur et seront envoyées automatiquement à la prochaine ouverture avec Internet.' });
       if (r !== 0) return;
     }
     win.__ok = true; win.close();
